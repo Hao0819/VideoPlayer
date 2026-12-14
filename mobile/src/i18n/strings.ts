@@ -109,6 +109,9 @@ const en = {
   'picker.empty': 'Nothing found in the gallery.',
   'picker.loaded': '{count} items loaded',
   'picker.reload': 'Reload',
+  'picker.loadGallery': 'Read gallery now',
+  'picker.notLoaded':
+    'Permission is resolved. Nothing has been read from the gallery yet.',
   'picker.errorTitle': 'Could not read the gallery',
 
   // 6 导入搬运中
@@ -256,6 +259,8 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'picker.empty': '相册里没有内容。',
   'picker.loaded': '已加载 {count} 项',
   'picker.reload': '重新加载',
+  'picker.loadGallery': '现在读取相册',
+  'picker.notLoaded': '权限已确认。还没有读取相册内容。',
   'picker.errorTitle': '读取相册失败',
 
   'importing.title': '6 导入搬运中',

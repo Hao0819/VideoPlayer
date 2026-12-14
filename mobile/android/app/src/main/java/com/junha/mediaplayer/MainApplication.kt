@@ -22,6 +22,12 @@ class MainApplication : Application(), ReactApplication {
 
   override fun onCreate() {
     super.onCreate()
+
+    // 测试机的 logcat 被 MagicOS 静音,崩溃栈只能靠这个落盘。见 CrashLogger。
+    if (BuildConfig.DEBUG) {
+      CrashLogger.install(this)
+    }
+
     loadReactNative(this)
   }
 }

@@ -25,7 +25,7 @@ type Nav = NativeStackNavigationProp<RootStackParamList>;
 function fireAndForget(run: () => Promise<unknown>): void {
   run().catch(() => {});
 }
-type Status = 'checking' | 'loading' | 'ready' | 'error';
+type Status = 'checking' | 'idle' | 'loading' | 'ready' | 'error';
 
 export function PickerScreen() {
   const navigation = useNavigation<Nav>();
@@ -46,17 +46,18 @@ export function PickerScreen() {
     }
   }, []);
 
-  /** 查权限,够了就直接读 */
+  /**
+   * 只查权限,不读相册。
+   *
+   * 临时拆开:崩溃原因还没定位,把「打开本页」和「读取相册」分成两步,
+   * 就能确定崩在哪一边。定位完就改回自动加载。
+   */
   const refresh = useCallback(async () => {
     const level = await checkMediaAccess();
     setAccess(level);
-    if (level === 'denied') {
-      setStatus('ready');
-      setItems([]);
-      return;
-    }
-    await fetchMedia();
-  }, [fetchMedia]);
+    setItems([]);
+    setStatus('idle');
+  }, []);
 
   useEffect(() => {
     fireAndForget(refresh);
@@ -78,10 +79,8 @@ export function PickerScreen() {
   const onGrant = useCallback(async () => {
     const level = await requestMediaAccess();
     setAccess(level);
-    if (level !== 'denied') {
-      await fetchMedia();
-    }
-  }, [fetchMedia]);
+    setStatus('idle');
+  }, []);
 
   return (
     <ScreenScaffold
@@ -140,6 +139,20 @@ export function PickerScreen() {
           body={t('picker.deniedBody')}
           actions={[
             { label: t('picker.reload'), tone: 'accent', onPress: () => fireAndForget(refresh) },
+          ]}
+        />
+      ) : null}
+
+      {access !== 'denied' && status === 'idle' ? (
+        <NoticeCard
+          title={t('picker.loadGallery')}
+          body={t('picker.notLoaded')}
+          actions={[
+            {
+              label: t('picker.loadGallery'),
+              tone: 'accent',
+              onPress: () => fireAndForget(fetchMedia),
+            },
           ]}
         />
       ) : null}
