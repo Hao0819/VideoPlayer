@@ -85,13 +85,31 @@ const en = {
   'picker.desc':
     'Choose photos and videos, set the destination folder, toggle “Delete originals after import”.',
   'picker.todo': [
-    'Request READ_MEDIA_IMAGES / READ_MEDIA_VIDEO (API 33+)',
-    'Handle partial access, READ_MEDIA_VISUAL_USER_SELECTED (API 34+, this device will hit it)',
-    'Gallery thumbnail grid with multi-select',
+    'Multi-select on the grid',
+    'Virtualise the grid with FlatList - it renders one flat page right now',
+    'Paging: load more as the user scrolls',
     'Destination folder picker, can create one inline',
     'Toggle: delete originals after import',
   ],
   'picker.startImport': 'Start import (3 items)',
+  'picker.permissionTitle': 'Gallery access needed',
+  'picker.permissionBody':
+    'To import photos and videos the app has to read your gallery. Nothing leaves the device.',
+  'picker.grant': 'Grant access',
+  'picker.deniedTitle': 'Access denied',
+  'picker.deniedBody':
+    'Without gallery access there is nothing to import. You can turn it on in system settings.',
+  'picker.openSettings': 'Open system settings',
+  'picker.partialTitle': 'Only the items you picked are visible',
+  'picker.partialBody':
+    'Android is sharing just your selection. Everything else in the gallery stays hidden from this app. You can import what is here, or allow full access.',
+  'picker.changeSelection': 'Change selection',
+  'picker.allowAll': 'Allow all in settings',
+  'picker.loading': 'Reading gallery...',
+  'picker.empty': 'Nothing found in the gallery.',
+  'picker.loaded': '{count} items loaded',
+  'picker.reload': 'Reload',
+  'picker.errorTitle': 'Could not read the gallery',
 
   // 6 导入搬运中
   'importing.title': '6 Importing',
@@ -215,13 +233,30 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'picker.title': '5 从相册选择',
   'picker.desc': '选照片和视频,指定导入的文件夹,开关「导入后删除相册原件」。',
   'picker.todo': [
-    '申请 READ_MEDIA_IMAGES / READ_MEDIA_VIDEO(API 33+)',
-    '处理部分授权 READ_MEDIA_VISUAL_USER_SELECTED(API 34+,本机会遇到)',
-    '相册缩略图网格 + 多选',
+    '网格多选',
+    '用 FlatList 做虚拟化 —— 目前是一次性平铺一页',
+    '分页:滚动到底自动加载',
     '目标文件夹选择器,可直接新建',
     '「导入后删除相册原件」开关',
   ],
   'picker.startImport': '开始导入(3 项)',
+  'picker.permissionTitle': '需要相册权限',
+  'picker.permissionBody':
+    '要导入照片和视频,App 需要读取你的相册。所有内容都不会离开这台设备。',
+  'picker.grant': '授予权限',
+  'picker.deniedTitle': '权限被拒绝',
+  'picker.deniedBody': '没有相册权限就没有可导入的内容。可以到系统设置里打开。',
+  'picker.openSettings': '打开系统设置',
+  'picker.partialTitle': '只能看到你选中的部分',
+  'picker.partialBody':
+    'Android 只把你挑的那些共享给了 App,相册里其余内容对本 App 不可见。你可以先导入这些,也可以改成完全授权。',
+  'picker.changeSelection': '更改选择',
+  'picker.allowAll': '到设置里允许全部',
+  'picker.loading': '正在读取相册…',
+  'picker.empty': '相册里没有内容。',
+  'picker.loaded': '已加载 {count} 项',
+  'picker.reload': '重新加载',
+  'picker.errorTitle': '读取相册失败',
 
   'importing.title': '6 导入搬运中',
   'importing.desc':

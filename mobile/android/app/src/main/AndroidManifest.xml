@@ -3,6 +3,21 @@
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!--
+      相册读取权限,按 API 级别分三组。minSdk 24 ⇒ 老规则也要留着。
+
+      API 33+ 把笼统的 READ_EXTERNAL_STORAGE 拆成了按类型的细分权限。
+      API 34+ 多出 READ_MEDIA_VISUAL_USER_SELECTED:用户可以只授权选中的若干张。
+      声明它之后,系统权限弹窗才会出现「选择照片和视频」这一项。
+      本机是 Android 15 (API 35),这条路径一定会走到。
+    -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+    <uses-permission
+      android:name="android.permission.READ_EXTERNAL_STORAGE"
+      android:maxSdkVersion="32" />
+
+    <!--
       android:enableOnBackInvokedCallback="false"
       关掉预测性返回,让系统返回键重新走 onBackPressed(),RN 才能把它转给
       BackHandler 和 React Navigation。
