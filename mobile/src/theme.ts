@@ -45,10 +45,16 @@ export const spacing = {
 export const MIN_TOUCH = 44;
 
 export const fontSize = {
+  /** 资源库大标题 */
+  display: 28,
   title: 24,
   heading: 17,
   body: 15,
+  /** 筛选胶囊、文字按钮 */
+  chip: 14,
   label: 13,
+  /** 卡片上的计数等次要信息 */
+  meta: 12,
   caption: 11,
 } as const;
 

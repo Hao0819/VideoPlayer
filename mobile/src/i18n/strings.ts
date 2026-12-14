@@ -29,20 +29,21 @@ const en = {
   'tab.settings': 'Settings',
 
   // 1 资源库
-  'library.title': '1 Library',
-  'library.desc':
-    'Folder grid, filters (All / Videos / Photos), recently added. The home screen.',
-  'library.todo': [
-    'Folder grid; cover is the photo the user picked, else the first item',
-    'Top filter: All / Videos / Photos',
-    'Recently added, horizontal list',
-    'Private folders show here but stay out of search results',
-  ],
-  'library.newFolder': 'New folder (sheet)',
-  'library.openUncategorized': 'Open “Uncategorized”',
-  'library.openPrivate': 'Open private folder (needs unlock)',
-  'library.uncategorizedName': 'Uncategorized',
-  'library.privateName': 'Private',
+  'library.heading': 'My library',
+  'library.stats': '{videos} videos · {photos} photos',
+  'library.search': 'Search',
+  'library.filterAll': 'All',
+  'library.filterVideo': 'Videos',
+  'library.filterPhoto': 'Photos',
+  'library.foldersSection': 'Folders',
+  'library.newFolderAction': 'New',
+  'library.folderCount': '{count} items',
+  'library.lockedFolder': 'Private folder',
+  'library.noFolders': 'No folders yet',
+  'library.noFoldersBody':
+    'Create one, or bring photos and videos in from the Import tab. Everything stays on this device.',
+  'library.recentSection': 'Recently added',
+  'library.noRecent': 'Nothing imported yet.',
 
   // 2 新建文件夹
   'newFolder.title': '2 New folder',
@@ -86,7 +87,6 @@ const en = {
     'Choose photos and videos, set the destination folder, toggle “Delete originals after import”.',
   'picker.todo': [
     'Multi-select on the grid',
-    'Virtualise the grid with FlatList - it renders one flat page right now',
     'Paging: load more as the user scrolls',
     'Destination folder picker, can create one inline',
     'Toggle: delete originals after import',
@@ -187,19 +187,21 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'tab.import': '导入',
   'tab.settings': '设置',
 
-  'library.title': '1 资源库',
-  'library.desc': '文件夹网格、过滤(全部 / 视频 / 照片)、最近添加。App 的首页。',
-  'library.todo': [
-    '文件夹网格,封面取用户选的照片,未选则用第一张',
-    '顶部过滤:全部 / 视频 / 照片',
-    '最近添加横向列表',
-    '私密文件夹在此处显示,但不进搜索结果',
-  ],
-  'library.newFolder': '新建文件夹(弹层)',
-  'library.openUncategorized': '打开「未分类」',
-  'library.openPrivate': '打开私密文件夹(需验证)',
-  'library.uncategorizedName': '未分类',
-  'library.privateName': '私密',
+  'library.heading': '我的资源库',
+  'library.stats': '{videos} 个视频 · {photos} 张照片',
+  'library.search': '搜索',
+  'library.filterAll': '全部',
+  'library.filterVideo': '视频',
+  'library.filterPhoto': '照片',
+  'library.foldersSection': '文件夹',
+  'library.newFolderAction': '新建',
+  'library.folderCount': '{count} 项',
+  'library.lockedFolder': '私密文件夹',
+  'library.noFolders': '还没有文件夹',
+  'library.noFoldersBody':
+    '新建一个,或者从「导入」页把照片和视频搬进来。所有内容都留在这台设备上。',
+  'library.recentSection': '最近添加',
+  'library.noRecent': '还没有导入任何内容。',
 
   'newFolder.title': '2 新建文件夹',
   'newFolder.desc': '名称、可选封面照片、私密开关。底部弹层。',
@@ -237,7 +239,6 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'picker.desc': '选照片和视频,指定导入的文件夹,开关「导入后删除相册原件」。',
   'picker.todo': [
     '网格多选',
-    '用 FlatList 做虚拟化 —— 目前是一次性平铺一页',
     '分页:滚动到底自动加载',
     '目标文件夹选择器,可直接新建',
     '「导入后删除相册原件」开关',

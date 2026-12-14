@@ -1,44 +1,321 @@
-import React from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  FlatList,
+  Image,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { ScreenScaffold } from '../components/ScreenScaffold';
+import { FilterChips, type FilterOption } from '../components/FilterChips';
+import { FolderCard } from '../components/FolderCard';
 import { useI18n } from '../i18n/I18nProvider';
 import type { RootStackParamList } from '../navigation/types';
+import {
+  loadLibrary,
+  type Folder,
+  type LibrarySnapshot,
+  type MediaFilter,
+} from '../services/library';
+import { formatDuration, type MediaItem } from '../services/mediaLibrary';
+import { MIN_TOUCH, colors, fontSize, radius, spacing } from '../theme';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
+const EMPTY_SNAPSHOT: LibrarySnapshot = {
+  folders: [],
+  recent: [],
+  videoCount: 0,
+  photoCount: 0,
+};
+
 export function LibraryScreen() {
   const navigation = useNavigation<Nav>();
-  const { t, tl } = useI18n();
+  const insets = useSafeAreaInsets();
+  const { t } = useI18n();
+
+  const [filter, setFilter] = useState<MediaFilter>('all');
+  const [snapshot, setSnapshot] = useState<LibrarySnapshot>(EMPTY_SNAPSHOT);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadLibrary(filter)
+      .then(next => {
+        if (!cancelled) {
+          setSnapshot(next);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setSnapshot(EMPTY_SNAPSHOT);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [filter]);
+
+  const filterOptions: readonly FilterOption[] = useMemo(
+    () => [
+      { value: 'all', label: t('library.filterAll') },
+      { value: 'video', label: t('library.filterVideo') },
+      { value: 'photo', label: t('library.filterPhoto') },
+    ],
+    [t],
+  );
+
+  const openFolder = useCallback(
+    (folder: Folder) => {
+      if (folder.locked) {
+        navigation.navigate('Unlock', {
+          folderId: folder.id,
+          name: folder.name,
+        });
+      } else {
+        navigation.navigate('Folder', {
+          folderId: folder.id,
+          name: folder.name,
+        });
+      }
+    },
+    [navigation],
+  );
+
+  const header = (
+    <View style={styles.header}>
+      <View style={styles.titleRow}>
+        <View style={styles.titleBlock}>
+          <Text style={styles.heading}>{t('library.heading')}</Text>
+          <Text style={styles.stats}>
+            {t('library.stats', {
+              videos: String(snapshot.videoCount),
+              photos: String(snapshot.photoCount),
+            })}
+          </Text>
+        </View>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('library.search')}
+          style={({ pressed }) => [styles.searchButton, pressed && styles.pressed]}>
+          <View style={styles.searchGlass} />
+          <View style={styles.searchHandle} />
+        </Pressable>
+      </View>
+
+      <View style={styles.chips}>
+        <FilterChips options={filterOptions} value={filter} onChange={setFilter} />
+      </View>
+
+      <View style={styles.sectionRow}>
+        <Text style={styles.sectionTitle}>{t('library.foldersSection')}</Text>
+        <Pressable
+          onPress={() => navigation.navigate('NewFolder')}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.textButton, pressed && styles.pressed]}>
+          <Text style={styles.textButtonLabel}>+ {t('library.newFolderAction')}</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+
+  const footer = (
+    <View style={styles.recentSection}>
+      <Text style={styles.sectionTitle}>{t('library.recentSection')}</Text>
+      {snapshot.recent.length > 0 ? (
+        <FlatList
+          horizontal
+          data={snapshot.recent as MediaItem[]}
+          keyExtractor={item => item.uri}
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.recentRow}
+          renderItem={({ item }) => (
+            <View style={styles.recentItem}>
+              <Image
+                source={{ uri: item.uri }}
+                style={styles.recentImage}
+                resizeMode="cover"
+              />
+              {item.type === 'video' && item.durationMs !== undefined ? (
+                <View style={styles.recentBadge}>
+                  <Text style={styles.recentBadgeText}>
+                    {formatDuration(item.durationMs)}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+          )}
+        />
+      ) : (
+        <Text style={styles.muted}>{t('library.noRecent')}</Text>
+      )}
+    </View>
+  );
 
   return (
-    <ScreenScaffold
-      title={t('library.title')}
-      description={t('library.desc')}
-      todo={tl('library.todo')}
-      actions={[
-        {
-          label: t('library.newFolder'),
-          tone: 'accent',
-          onPress: () => navigation.navigate('NewFolder'),
-        },
-        {
-          label: t('library.openUncategorized'),
-          onPress: () =>
-            navigation.navigate('Folder', {
-              folderId: 'uncategorized',
-              name: t('library.uncategorizedName'),
-            }),
-        },
-        {
-          label: t('library.openPrivate'),
-          onPress: () =>
-            navigation.navigate('Unlock', {
-              folderId: 'private-demo',
-              name: t('library.privateName'),
-            }),
-        },
+    <FlatList
+      data={snapshot.folders as Folder[]}
+      keyExtractor={folder => folder.id}
+      numColumns={2}
+      ListHeaderComponent={header}
+      ListFooterComponent={footer}
+      ListEmptyComponent={
+        <View style={styles.emptyCard}>
+          <Text style={styles.emptyTitle}>{t('library.noFolders')}</Text>
+          <Text style={styles.muted}>{t('library.noFoldersBody')}</Text>
+        </View>
+      }
+      columnWrapperStyle={styles.folderRow}
+      contentContainerStyle={[
+        styles.content,
+        { paddingBottom: insets.bottom + spacing.xl },
       ]}
+      showsVerticalScrollIndicator={false}
+      renderItem={({ item }) => (
+        <FolderCard
+          folder={item}
+          countLabel={t('library.folderCount', { count: String(item.itemCount) })}
+          lockedLabel={t('library.lockedFolder')}
+          onPress={() => openFolder(item)}
+        />
+      )}
     />
   );
 }
+
+const styles = StyleSheet.create({
+  content: {
+    paddingHorizontal: spacing.lg + 4,
+    gap: spacing.md,
+  },
+  header: {
+    paddingTop: spacing.lg,
+    gap: spacing.lg,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  titleBlock: {
+    flex: 1,
+  },
+  heading: {
+    color: colors.textPrimary,
+    fontSize: fontSize.display,
+    lineHeight: 34,
+    fontWeight: '700',
+  },
+  stats: {
+    marginTop: 4,
+    color: colors.textSecondary,
+    fontSize: fontSize.label,
+  },
+  searchButton: {
+    width: MIN_TOUCH,
+    height: MIN_TOUCH,
+    borderRadius: MIN_TOUCH / 2,
+    backgroundColor: colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  searchGlass: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    borderWidth: 1.8,
+    borderColor: colors.textPrimary,
+    marginTop: -2,
+    marginLeft: -2,
+  },
+  searchHandle: {
+    position: 'absolute',
+    width: 6,
+    height: 1.8,
+    backgroundColor: colors.textPrimary,
+    transform: [{ rotate: '45deg' }],
+    right: 12,
+    bottom: 13,
+  },
+  chips: {
+    marginHorizontal: -(spacing.lg + 4),
+    paddingLeft: spacing.lg + 4,
+  },
+  sectionRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  sectionTitle: {
+    color: colors.textPrimary,
+    fontSize: fontSize.heading,
+    fontWeight: '600',
+  },
+  textButton: {
+    minHeight: MIN_TOUCH,
+    justifyContent: 'center',
+    paddingLeft: spacing.md,
+  },
+  textButtonLabel: {
+    color: colors.accent,
+    fontSize: fontSize.chip,
+    fontWeight: '600',
+  },
+  pressed: {
+    opacity: 0.7,
+  },
+  folderRow: {
+    gap: spacing.md,
+  },
+  emptyCard: {
+    backgroundColor: colors.card,
+    borderRadius: radius.card,
+    padding: spacing.lg,
+    gap: spacing.xs,
+  },
+  emptyTitle: {
+    color: colors.textPrimary,
+    fontSize: fontSize.body,
+    fontWeight: '600',
+  },
+  muted: {
+    color: colors.textSecondary,
+    fontSize: fontSize.label,
+    lineHeight: 20,
+  },
+  recentSection: {
+    marginTop: spacing.lg,
+    gap: 10,
+  },
+  recentRow: {
+    gap: 10,
+  },
+  recentItem: {
+    width: 108,
+    height: 80,
+    borderRadius: 10,
+    overflow: 'hidden',
+    backgroundColor: colors.card,
+  },
+  recentImage: {
+    width: '100%',
+    height: '100%',
+  },
+  recentBadge: {
+    position: 'absolute',
+    right: 6,
+    bottom: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+    backgroundColor: 'rgba(0,0,0,0.65)',
+  },
+  recentBadgeText: {
+    color: colors.textPrimary,
+    fontSize: fontSize.caption,
+    fontVariant: ['tabular-nums'],
+  },
+});

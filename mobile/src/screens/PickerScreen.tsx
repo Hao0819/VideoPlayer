@@ -1,12 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, StyleSheet, Text, View } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { MediaGrid } from '../components/MediaGrid';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NoticeCard } from '../components/NoticeCard';
-import { ScreenScaffold } from '../components/ScreenScaffold';
+import { ThumbnailGrid } from '../components/ThumbnailGrid';
 import { useI18n } from '../i18n/I18nProvider';
-import type { RootStackParamList } from '../navigation/types';
 import { loadMedia, type MediaItem } from '../services/mediaLibrary';
 import {
   checkMediaAccess,
@@ -16,7 +13,7 @@ import {
 } from '../services/mediaPermissions';
 import { colors, fontSize, spacing } from '../theme';
 
-type Nav = NativeStackNavigationProp<RootStackParamList>;
+type Status = 'checking' | 'loading' | 'ready' | 'error';
 
 /**
  * 触发一个异步动作但不等待它。
@@ -25,10 +22,9 @@ type Nav = NativeStackNavigationProp<RootStackParamList>;
 function fireAndForget(run: () => Promise<unknown>): void {
   run().catch(() => {});
 }
-type Status = 'checking' | 'loading' | 'ready' | 'error';
 
 export function PickerScreen() {
-  const navigation = useNavigation<Nav>();
+  const insets = useSafeAreaInsets();
   const { t, tl } = useI18n();
 
   const [access, setAccess] = useState<MediaAccess>('denied');
@@ -46,7 +42,6 @@ export function PickerScreen() {
     }
   }, []);
 
-  /** 查权限,够了就直接读 */
   const refresh = useCallback(async () => {
     const level = await checkMediaAccess();
     setAccess(level);
@@ -63,7 +58,7 @@ export function PickerScreen() {
   }, [refresh]);
 
   /**
-   * 从系统设置改完权限回到 App 时,重新查一遍。
+   * 从系统设置改完权限回到 App 时重新查一遍。
    * 不这么做的话,用户去设置里放开了权限,回来界面还停在「被拒绝」。
    */
   useEffect(() => {
@@ -83,34 +78,21 @@ export function PickerScreen() {
     }
   }, [fetchMedia]);
 
-  return (
-    <ScreenScaffold
-      title={t('picker.title')}
-      description={t('picker.desc')}
-      todo={tl('picker.todo')}
-      actions={
-        access === 'denied'
-          ? undefined
-          : [
-              {
-                label: t('picker.startImport'),
-                tone: 'accent',
-                onPress: () =>
-                  navigation.navigate('Importing', {
-                    assetIds: items.slice(0, 3).map(item => item.uri),
-                    targetFolderId: null,
-                    deleteOriginals: true,
-                  }),
-              },
-            ]
-      }>
+  const header = (
+    <View style={styles.header}>
+      <Text style={styles.heading}>{t('picker.title')}</Text>
+      <Text style={styles.muted}>{t('picker.desc')}</Text>
+
       {access === 'denied' ? (
         <NoticeCard
           title={t('picker.permissionTitle')}
           body={t('picker.permissionBody')}
           actions={[
             { label: t('picker.grant'), tone: 'accent', onPress: onGrant },
-            { label: t('picker.openSettings'), onPress: () => fireAndForget(openAppSettings) },
+            {
+              label: t('picker.openSettings'),
+              onPress: () => fireAndForget(openAppSettings),
+            },
           ]}
         />
       ) : null}
@@ -121,11 +103,7 @@ export function PickerScreen() {
           title={t('picker.partialTitle')}
           body={t('picker.partialBody')}
           actions={[
-            {
-              label: t('picker.changeSelection'),
-              tone: 'accent',
-              onPress: onGrant,
-            },
+            { label: t('picker.changeSelection'), tone: 'accent', onPress: onGrant },
             {
               label: t('picker.allowAll'),
               onPress: () => fireAndForget(openAppSettings),
@@ -139,7 +117,11 @@ export function PickerScreen() {
           title={t('picker.errorTitle')}
           body={t('picker.deniedBody')}
           actions={[
-            { label: t('picker.reload'), tone: 'accent', onPress: () => fireAndForget(refresh) },
+            {
+              label: t('picker.reload'),
+              tone: 'accent',
+              onPress: () => fireAndForget(refresh),
+            },
           ]}
         />
       ) : null}
@@ -151,25 +133,48 @@ export function PickerScreen() {
         </View>
       ) : null}
 
-      {access !== 'denied' && status === 'ready' ? (
-        items.length > 0 ? (
-          <View style={styles.block}>
-            <Text style={styles.muted}>
-              {t('picker.loaded', { count: String(items.length) })}
-            </Text>
-            <MediaGrid items={items} />
-          </View>
-        ) : (
-          <Text style={styles.muted}>{t('picker.empty')}</Text>
-        )
+      {access !== 'denied' && status === 'ready' && items.length > 0 ? (
+        <Text style={styles.muted}>
+          {t('picker.loaded', { count: String(items.length) })}
+        </Text>
       ) : null}
-    </ScreenScaffold>
+
+      <View style={styles.todoBlock}>
+        <Text style={styles.todoLabel}>{t('common.todo')}</Text>
+        {tl('picker.todo').map(line => (
+          <Text key={line} style={styles.todoLine}>
+            · {line}
+          </Text>
+        ))}
+      </View>
+    </View>
+  );
+
+  return (
+    <ThumbnailGrid
+      items={items}
+      header={header}
+      bottomInset={insets.bottom}
+      empty={
+        access !== 'denied' && status === 'ready' ? (
+          <Text style={styles.muted}>{t('picker.empty')}</Text>
+        ) : null
+      }
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  block: {
+  header: {
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.md,
     gap: spacing.md,
+  },
+  heading: {
+    color: colors.textPrimary,
+    fontSize: fontSize.display,
+    lineHeight: 34,
+    fontWeight: '700',
   },
   centered: {
     alignItems: 'center',
@@ -179,5 +184,22 @@ const styles = StyleSheet.create({
   muted: {
     color: colors.textSecondary,
     fontSize: fontSize.label,
+    lineHeight: 20,
+  },
+  todoBlock: {
+    gap: 2,
+  },
+  todoLabel: {
+    color: colors.textSecondary,
+    fontSize: fontSize.caption,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+    marginBottom: 2,
+  },
+  todoLine: {
+    color: colors.textSecondary,
+    fontSize: fontSize.meta,
+    lineHeight: 18,
   },
 });
