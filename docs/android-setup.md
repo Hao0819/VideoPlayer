@@ -246,3 +246,38 @@ adb logcat -d | Select-String "MTK_APPList.*mediaplayer"
 ```
 
 `state:RESUMED` → `state:DEAD` 的时间点就是崩溃时刻。
+
+## 拿不到 logcat 时怎么查崩溃
+
+这台机器的 logcat 被静音(见上一节),但还有两个证人没被堵住。
+
+### 1. 进程为什么死 —— `ApplicationExitInfo`
+
+```powershell
+adb shell dumpsys activity exit-info com.junha.mediaplayer
+```
+
+`reason` 字段直接给出死因,最有用的是区分这两种:
+
+| reason | 含义 | 说明什么 |
+|---|---|---|
+| `4 (APP CRASH(EXCEPTION))` | Java 未捕获异常 | 栈能抓到,往 Java 层查 |
+| `5 (APP CRASH(NATIVE))` | 原生崩溃 | Java 处理器抓不到,得看 tombstone |
+
+曾经因为没有栈就断定「是原生崩溃」,这条接口直接否掉了那个判断。**先查它,再决定往哪个方向查。**
+
+### 2. 栈 —— `CrashLogger`
+
+`MainApplication` 在 debug 包里注册了落盘的未捕获异常处理器:
+
+```powershell
+adb shell run-as com.junha.mediaplayer cat files/crash.txt
+```
+
+两个坑:
+
+- **必须装在 `loadReactNative()` 之后。** RN 启动时会注册自己的处理器,
+  装在前面会被直接覆盖,一条都抓不到。
+- 它不吞异常,写完仍交回上一个处理器,崩溃行为不变。
+
+文件是追加的,每条带时间戳,看最后一条即可。

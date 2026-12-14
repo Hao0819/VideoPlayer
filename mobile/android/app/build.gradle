@@ -111,6 +111,12 @@ dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
 
+    // Fresco(RN 的图片加载库)在解析 HEIF/HEIC 的 EXIF 方向时会用到它:
+    //   HeifExifUtil.getOrientation -> androidx.exifinterface.media.ExifInterface
+    // RN 0.89 没有把这个依赖传递进来,而现代手机相册里大量是 HEIC,
+    // 于是渲染缩略图时抛 NoClassDefFoundError 直接崩溃。必须显式声明。
+    implementation("androidx.exifinterface:exifinterface:1.4.2")
+
     if (hermesEnabled.toBoolean()) {
         implementation("com.facebook.react:hermes-android")
     } else {
