@@ -1,30 +1,24 @@
 import React from 'react';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ScreenScaffold } from '../components/ScreenScaffold';
+import { useI18n } from '../i18n/I18nProvider';
 import type { RootStackParamList } from '../navigation/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Importing'>;
 
 export function ImportingScreen({ route, navigation }: Props) {
+  const { t, tl } = useI18n();
+
   return (
     <ScreenScaffold
       bottomInset
-      title="6 Importing"
-      description="Copy → verify → delete originals, with per-item progress. The core flow of the whole project."
+      title={t('importing.title')}
+      description={t('importing.desc')}
       params={route.params}
-      todo={[
-        'Copy into context.filesDir, progress per item',
-        'Compare size or hash to confirm the copy is complete',
-        'Only request deletion after verification: MediaStore.createDeleteRequest()',
-        'Foreground service dataSync + FOREGROUND_SERVICE_DATA_SYNC so Android will not kill it',
-        'Android 15 caps dataSync at 6 cumulative hours — chunk large batches',
-        'Never delete originals if the copy was interrupted or failed verification',
-        'Handle the user declining the system delete dialog',
-        'Pre-check free storage space',
-      ]}
+      todo={tl('importing.todo')}
       actions={[
         {
-          label: 'Done → back to Library',
+          label: t('importing.done'),
           tone: 'accent',
           onPress: () => navigation.popTo('Tabs', { screen: 'Library' }),
         },

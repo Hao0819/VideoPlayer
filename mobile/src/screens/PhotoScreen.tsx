@@ -1,6 +1,7 @@
 import React from 'react';
 import { Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useI18n } from '../i18n/I18nProvider';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { MIN_TOUCH, colors, fontSize, radius, spacing } from '../theme';
 import type { RootStackParamList } from '../navigation/types';
@@ -12,6 +13,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Photo'>;
  */
 export function PhotoScreen({ route, navigation }: Props) {
   const insets = useSafeAreaInsets();
+  const { t } = useI18n();
   const { assetId } = route.params;
 
   return (
@@ -19,17 +21,15 @@ export function PhotoScreen({ route, navigation }: Props) {
       <StatusBar hidden />
 
       <View style={styles.surface}>
-        <Text style={styles.surfaceText}>Photo</Text>
-        <Text style={styles.surfaceHint}>
-          expo-image / fast-image{'\n'}Pinch to zoom, downsample huge images
-        </Text>
+        <Text style={styles.surfaceText}>{t('photo.surface')}</Text>
+        <Text style={styles.surfaceHint}>{t('photo.surfaceHint')}</Text>
       </View>
 
       <View style={[styles.topBar, { paddingTop: insets.top + spacing.sm }]}>
         <Pressable
           onPress={() => navigation.goBack()}
           accessibilityRole="button"
-          accessibilityLabel="Back"
+          accessibilityLabel={t('common.back')}
           style={styles.iconButton}>
           <Text style={styles.iconGlyph}>‹</Text>
         </Pressable>
@@ -40,7 +40,7 @@ export function PhotoScreen({ route, navigation }: Props) {
 
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="More actions"
+          accessibilityLabel={t('common.moreActions')}
           style={styles.iconButton}>
           <Text style={styles.iconGlyph}>⋯</Text>
         </Pressable>
@@ -51,7 +51,7 @@ export function PhotoScreen({ route, navigation }: Props) {
           styles.bottomBar,
           { paddingBottom: insets.bottom + spacing.md },
         ]}>
-        <Text style={styles.meta}>File info · dimensions · size · imported</Text>
+        <Text style={styles.meta}>{t('photo.meta')}</Text>
 
         <View style={styles.strip}>
           {[0, 1, 2, 3, 4, 5].map(i => (

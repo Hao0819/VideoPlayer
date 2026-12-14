@@ -14,6 +14,7 @@ import {
   NavigationContainer,
   type Theme,
 } from '@react-navigation/native';
+import { I18nProvider } from './src/i18n/I18nProvider';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { colors } from './src/theme';
 
@@ -36,9 +37,11 @@ function App() {
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
         <StatusBar barStyle="light-content" />
-        <NavigationContainer theme={navigationTheme}>
-          <RootNavigator />
-        </NavigationContainer>
+        <I18nProvider>
+          <NavigationContainer theme={navigationTheme}>
+            <RootNavigator />
+          </NavigationContainer>
+        </I18nProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

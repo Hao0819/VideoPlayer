@@ -1,34 +1,30 @@
 import React from 'react';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ScreenScaffold } from '../components/ScreenScaffold';
+import { useI18n } from '../i18n/I18nProvider';
 import type { RootStackParamList } from '../navigation/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Unlock'>;
 
 export function UnlockScreen({ route, navigation }: Props) {
   const { folderId, name } = route.params;
+  const { t, tl } = useI18n();
 
   return (
     <ScreenScaffold
       bottomInset
-      title="9 Unlock private folder"
-      description="Fingerprint or face unlock, with the app passcode as a fallback. On success we replace this screen with the folder, so Back doesn't land here again."
+      title={t('unlock.title')}
+      description={t('unlock.desc')}
       params={route.params}
-      todo={[
-        'Wire up biometrics (fingerprint / face)',
-        'Fallback path: app passcode',
-        'Keys live in the Android Keystore',
-        'Limit failed attempts',
-        'Private folder contents stay out of library search',
-      ]}
+      todo={tl('unlock.todo')}
       actions={[
         {
-          label: 'Unlock → open folder',
+          label: t('unlock.confirm'),
           tone: 'accent',
           onPress: () => navigation.replace('Folder', { folderId, name }),
         },
         {
-          label: 'Cancel',
+          label: t('common.cancel'),
           onPress: () => navigation.goBack(),
         },
       ]}

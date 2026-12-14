@@ -1,30 +1,28 @@
 import React from 'react';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ScreenScaffold } from '../components/ScreenScaffold';
+import { useI18n } from '../i18n/I18nProvider';
 import type { RootStackParamList } from '../navigation/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'NewFolder'>;
 
 export function NewFolderScreen({ navigation }: Props) {
+  const { t, tl } = useI18n();
+
   return (
     <ScreenScaffold
       bottomInset
-      title="2 New folder"
-      description="Name, optional cover photo, private toggle. Bottom sheet."
-      todo={[
-        'Name field with duplicate check',
-        'Cover photo optional; falls back to the first item, changeable later',
-        'Private toggle — turning it on requires biometric unlock',
-        'Write to the Folder table: id / name / coverAssetId / isPrivate / createdAt',
-      ]}
+      title={t('newFolder.title')}
+      description={t('newFolder.desc')}
+      todo={tl('newFolder.todo')}
       actions={[
         {
-          label: 'Create',
+          label: t('newFolder.create'),
           tone: 'accent',
           onPress: () => navigation.goBack(),
         },
         {
-          label: 'Cancel',
+          label: t('common.cancel'),
           onPress: () => navigation.goBack(),
         },
       ]}

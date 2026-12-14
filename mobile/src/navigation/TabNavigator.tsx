@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useI18n } from '../i18n/I18nProvider';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { TabIcon } from '../components/TabIcon';
 import { LibraryScreen } from '../screens/LibraryScreen';
@@ -30,6 +31,7 @@ const renderSettingsIcon = ({ color }: IconProps) => (
  */
 export function TabNavigator() {
   const insets = useSafeAreaInsets();
+  const { t } = useI18n();
 
   return (
     <Tab.Navigator
@@ -57,7 +59,7 @@ export function TabNavigator() {
         name="Library"
         component={LibraryScreen}
         options={{
-          title: 'Library',
+          title: t('tab.library'),
           tabBarIcon: renderLibraryIcon,
         }}
       />
@@ -65,7 +67,7 @@ export function TabNavigator() {
         name="Picker"
         component={PickerScreen}
         options={{
-          title: 'Import',
+          title: t('tab.import'),
           tabBarIcon: renderImportIcon,
         }}
       />
@@ -73,7 +75,7 @@ export function TabNavigator() {
         name="Settings"
         component={SettingsScreen}
         options={{
-          title: 'Settings',
+          title: t('tab.settings'),
           tabBarIcon: renderSettingsIcon,
         }}
       />

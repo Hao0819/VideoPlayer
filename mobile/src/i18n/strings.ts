@@ -1,0 +1,295 @@
+/**
+ * 界面文案。英文是基准,中文用 Record<Key, ...> 强制对齐 ——
+ * 漏翻一条就过不了 tsc,不会出现半中半英。
+ *
+ * 值可以是字符串,也可以是字符串数组(用于待办清单那种列表)。
+ * 取值分别用 t() 和 tl(),类型上互不串台。
+ */
+
+export const LANGUAGES = ['en', 'zh'] as const;
+export type Lang = (typeof LANGUAGES)[number];
+
+/** 语言切换控件上显示的名字,始终用各自的语言写,不翻译 */
+export const LANGUAGE_LABELS: Record<Lang, string> = {
+  en: 'English',
+  zh: '中文',
+};
+
+const en = {
+  // 通用
+  'common.routeParams': 'Route params',
+  'common.todo': 'To do',
+  'common.cancel': 'Cancel',
+  'common.back': 'Back',
+  'common.moreActions': 'More actions',
+
+  // 标签栏
+  'tab.library': 'Library',
+  'tab.import': 'Import',
+  'tab.settings': 'Settings',
+
+  // 1 资源库
+  'library.title': '1 Library',
+  'library.desc':
+    'Folder grid, filters (All / Videos / Photos), recently added. The home screen.',
+  'library.todo': [
+    'Folder grid; cover is the photo the user picked, else the first item',
+    'Top filter: All / Videos / Photos',
+    'Recently added, horizontal list',
+    'Private folders show here but stay out of search results',
+  ],
+  'library.newFolder': 'New folder (sheet)',
+  'library.openUncategorized': 'Open “Uncategorized”',
+  'library.openPrivate': 'Open private folder (needs unlock)',
+  'library.uncategorizedName': 'Uncategorized',
+  'library.privateName': 'Private',
+
+  // 2 新建文件夹
+  'newFolder.title': '2 New folder',
+  'newFolder.desc':
+    'Name, optional cover photo, private toggle. Bottom sheet.',
+  'newFolder.todo': [
+    'Name field with duplicate check',
+    'Cover photo optional; falls back to the first item, changeable later',
+    'Private toggle — turning it on requires biometric unlock',
+    'Write to the Folder table: id / name / coverAssetId / isPrivate / createdAt',
+  ],
+  'newFolder.create': 'Create',
+
+  // 3 文件夹内容
+  'folder.title': '3 Folder contents',
+  'folder.desc':
+    'Thumbnail grid for “{name}”. Selecting items reveals “Move to / Export to gallery / Delete” at the bottom.',
+  'folder.todo': [
+    'Thumbnail grid, duration badge on videos',
+    'Long-press to multi-select, bottom action bar',
+    '“⋯” menu: set as folder cover, rename, delete folder',
+    'Moving between folders only changes folderId — files never move',
+  ],
+  'folder.playVideo': 'Play a video',
+  'folder.viewPhoto': 'View a photo',
+  'folder.moveSelection': 'Move selection to… (sheet)',
+
+  // 4 移动到文件夹
+  'moveTo.title': '4 Move to folder',
+  'moveTo.desc': 'Pick a destination folder, or create a new one. Bottom sheet.',
+  'moveTo.todo': [
+    'Folder list showing the item count of each',
+    '“New folder” entry at the top of the list',
+    'Moving only changes Asset.folderId — files never move',
+  ],
+  'moveTo.confirm': 'Move here',
+
+  // 5 从相册选择
+  'picker.title': '5 Pick from gallery',
+  'picker.desc':
+    'Choose photos and videos, set the destination folder, toggle “Delete originals after import”.',
+  'picker.todo': [
+    'Request READ_MEDIA_IMAGES / READ_MEDIA_VIDEO (API 33+)',
+    'Handle partial access, READ_MEDIA_VISUAL_USER_SELECTED (API 34+, this device will hit it)',
+    'Gallery thumbnail grid with multi-select',
+    'Destination folder picker, can create one inline',
+    'Toggle: delete originals after import',
+  ],
+  'picker.startImport': 'Start import (3 items)',
+
+  // 6 导入搬运中
+  'importing.title': '6 Importing',
+  'importing.desc':
+    'Copy → verify → delete originals, with per-item progress. The core flow of the whole project.',
+  'importing.todo': [
+    'Copy into context.filesDir, progress per item',
+    'Compare size or hash to confirm the copy is complete',
+    'Only request deletion after verification: MediaStore.createDeleteRequest()',
+    'Foreground service dataSync + FOREGROUND_SERVICE_DATA_SYNC so Android will not kill it',
+    'Android 15 caps dataSync at 6 cumulative hours — chunk large batches',
+    'Never delete originals if the copy was interrupted or failed verification',
+    'Handle the user declining the system delete dialog',
+    'Pre-check free storage space',
+  ],
+  'importing.done': 'Done → back to Library',
+
+  // 7 视频播放
+  'player.surface': 'Video surface',
+  'player.surfaceHint':
+    'react-native-video (ExoPlayer)\nfalls back to the VLC core',
+  'player.untitled': 'Untitled',
+  'player.decoder': 'Decoder: ExoPlayer, hardware',
+  'player.speed': 'Speed',
+  'player.subtitles': 'Subtitles',
+  'player.audio': 'Audio',
+  'player.lock': 'Lock',
+  'player.sampleFile': 'sample.mkv',
+
+  // 8 照片查看
+  'photo.surface': 'Photo',
+  'photo.surfaceHint':
+    'expo-image / fast-image\nPinch to zoom, downsample huge images',
+  'photo.meta': 'File info · dimensions · size · imported',
+
+  // 9 私密文件夹验证
+  'unlock.title': '9 Unlock private folder',
+  'unlock.desc':
+    "Fingerprint or face unlock, with the app passcode as a fallback. On success we replace this screen with the folder, so Back doesn't land here again.",
+  'unlock.todo': [
+    'Wire up biometrics (fingerprint / face)',
+    'Fallback path: app passcode',
+    'Keys live in the Android Keystore',
+    'Limit failed attempts',
+    'Private folder contents stay out of library search',
+  ],
+  'unlock.confirm': 'Unlock → open folder',
+
+  // 10 设置
+  'settings.title': '10 Settings',
+  'settings.desc': 'Security, playback, storage, about.',
+  'settings.language': 'Language',
+  'settings.languageHint':
+    'Applies immediately and is remembered the next time you open the app.',
+  'settings.todo': [
+    'Security: biometric lock, app passcode, private folders',
+    'Playback: default decoder, remember speed, subtitle style',
+    'Storage: usage stats, export back to gallery, clear cache',
+    'About: version, VLC LGPL attribution (required before release)',
+    'Prominent warning: uninstalling the app deletes everything in private storage',
+  ],
+} as const;
+
+const zh: Record<keyof typeof en, string | readonly string[]> = {
+  'common.routeParams': '路由参数',
+  'common.todo': '待实现',
+  'common.cancel': '取消',
+  'common.back': '返回',
+  'common.moreActions': '更多操作',
+
+  'tab.library': '资源库',
+  'tab.import': '导入',
+  'tab.settings': '设置',
+
+  'library.title': '1 资源库',
+  'library.desc': '文件夹网格、过滤(全部 / 视频 / 照片)、最近添加。App 的首页。',
+  'library.todo': [
+    '文件夹网格,封面取用户选的照片,未选则用第一张',
+    '顶部过滤:全部 / 视频 / 照片',
+    '最近添加横向列表',
+    '私密文件夹在此处显示,但不进搜索结果',
+  ],
+  'library.newFolder': '新建文件夹(弹层)',
+  'library.openUncategorized': '打开「未分类」',
+  'library.openPrivate': '打开私密文件夹(需验证)',
+  'library.uncategorizedName': '未分类',
+  'library.privateName': '私密',
+
+  'newFolder.title': '2 新建文件夹',
+  'newFolder.desc': '名称、可选封面照片、私密开关。底部弹层。',
+  'newFolder.todo': [
+    '名称输入,重名校验',
+    '封面照片可选,不选则自动用第一张,之后能改',
+    '私密开关,打开后需要生物识别验证',
+    '写入 Folder 表:id / name / coverAssetId / isPrivate / createdAt',
+  ],
+  'newFolder.create': '创建',
+
+  'folder.title': '3 文件夹内容',
+  'folder.desc':
+    '「{name}」的缩略图网格。选中后底部出现「移动到 / 导出到相册 / 删除」。',
+  'folder.todo': [
+    '缩略图网格,视频角标显示时长',
+    '长按进入多选,底部操作条',
+    '「⋯」菜单:设为文件夹封面、重命名、删除文件夹',
+    '移动文件夹只改 folderId,不搬动真实文件',
+  ],
+  'folder.playVideo': '播放一个视频',
+  'folder.viewPhoto': '查看一张照片',
+  'folder.moveSelection': '移动选中项到…(弹层)',
+
+  'moveTo.title': '4 移动到文件夹',
+  'moveTo.desc': '选目标文件夹,或直接新建一个。底部弹层。',
+  'moveTo.todo': [
+    '文件夹列表,显示每个的项目数',
+    '列表顶部「新建文件夹」入口',
+    '移动只改 Asset.folderId,不搬动真实文件',
+  ],
+  'moveTo.confirm': '移动到这里',
+
+  'picker.title': '5 从相册选择',
+  'picker.desc': '选照片和视频,指定导入的文件夹,开关「导入后删除相册原件」。',
+  'picker.todo': [
+    '申请 READ_MEDIA_IMAGES / READ_MEDIA_VIDEO(API 33+)',
+    '处理部分授权 READ_MEDIA_VISUAL_USER_SELECTED(API 34+,本机会遇到)',
+    '相册缩略图网格 + 多选',
+    '目标文件夹选择器,可直接新建',
+    '「导入后删除相册原件」开关',
+  ],
+  'picker.startImport': '开始导入(3 项)',
+
+  'importing.title': '6 导入搬运中',
+  'importing.desc':
+    '复制 → 校验 → 删除原件,逐项进度。整个项目的核心流程。',
+  'importing.todo': [
+    '复制到 context.filesDir,显示每项进度',
+    '比对大小或哈希,校验复制完整',
+    '校验通过才请求删除:MediaStore.createDeleteRequest()',
+    '前台服务 dataSync + FOREGROUND_SERVICE_DATA_SYNC,防后台被杀',
+    'Android 15 对 dataSync 有累计 6 小时上限,大批量要分段',
+    '中断或校验失败时绝不删除原件',
+    '处理用户拒绝系统删除确认框',
+    '存储空间不足的预检',
+  ],
+  'importing.done': '完成 → 回到资源库',
+
+  'player.surface': '视频画面',
+  'player.surfaceHint': 'react-native-video(ExoPlayer)\n失败时切 VLC 内核',
+  'player.untitled': '未命名',
+  'player.decoder': '解码:ExoPlayer 硬解',
+  'player.speed': '倍速',
+  'player.subtitles': '字幕',
+  'player.audio': '音轨',
+  'player.lock': '锁定',
+  'player.sampleFile': '示例视频.mkv',
+
+  'photo.surface': '照片',
+  'photo.surfaceHint': 'expo-image / fast-image\n双指缩放,超大图降采样',
+  'photo.meta': '文件信息 · 尺寸 · 大小 · 导入时间',
+
+  'unlock.title': '9 私密文件夹验证',
+  'unlock.desc':
+    '指纹或面部解锁,可改用 App 密码。验证通过后会 replace 成文件夹内容,返回时不会退回这一屏。',
+  'unlock.todo': [
+    '接入生物识别(指纹 / 面部)',
+    '降级路径:App 密码',
+    '密钥放 Android Keystore',
+    '验证失败次数限制',
+    '私密文件夹内容不出现在资源库搜索中',
+  ],
+  'unlock.confirm': '验证通过 → 进入文件夹',
+
+  'settings.title': '10 设置',
+  'settings.desc': '安全、播放、存储、关于。',
+  'settings.language': '语言',
+  'settings.languageHint': '立即生效,下次打开 App 时会记住这个选择。',
+  'settings.todo': [
+    '安全:生物识别锁开关、App 密码、私密文件夹',
+    '播放:默认解码引擎、倍速记忆、字幕样式',
+    '存储:占用统计、导出回相册、清理缓存',
+    '关于:版本号、VLC 的 LGPL 来源说明(上架必需)',
+    '显著提示:卸载 App 会丢失私有目录内全部文件',
+  ],
+};
+
+export type TranslationKey = keyof typeof en;
+
+/** 值是字符串的那些 key */
+export type StringKey = {
+  [K in TranslationKey]: (typeof en)[K] extends readonly string[] ? never : K;
+}[TranslationKey];
+
+/** 值是字符串数组的那些 key */
+export type ListKey = {
+  [K in TranslationKey]: (typeof en)[K] extends readonly string[] ? K : never;
+}[TranslationKey];
+
+export const dictionaries: Record<
+  Lang,
+  Record<TranslationKey, string | readonly string[]>
+> = { en, zh };

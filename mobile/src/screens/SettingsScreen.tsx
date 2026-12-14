@@ -1,18 +1,17 @@
 import React from 'react';
 import { ScreenScaffold } from '../components/ScreenScaffold';
+import { LanguageToggle } from '../components/LanguageToggle';
+import { useI18n } from '../i18n/I18nProvider';
 
 export function SettingsScreen() {
+  const { t, tl } = useI18n();
+
   return (
     <ScreenScaffold
-      title="10 Settings"
-      description="Security, playback, storage, about."
-      todo={[
-        'Security: biometric lock, app passcode, private folders',
-        'Playback: default decoder, remember speed, subtitle style',
-        'Storage: usage stats, export back to gallery, clear cache',
-        'About: version, VLC LGPL attribution (required before release)',
-        'Prominent warning: uninstalling the app deletes everything in private storage',
-      ]}
-    />
+      title={t('settings.title')}
+      description={t('settings.desc')}
+      todo={tl('settings.todo')}>
+      <LanguageToggle />
+    </ScreenScaffold>
   );
 }

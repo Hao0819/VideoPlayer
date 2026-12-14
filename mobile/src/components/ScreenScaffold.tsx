@@ -8,6 +8,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useI18n } from '../i18n/I18nProvider';
 import { MIN_TOUCH, colors, fontSize, radius, spacing } from '../theme';
 
 export type ScaffoldAction = {
@@ -26,7 +27,9 @@ type Props = {
   /** 可跳转的去处 */
   actions?: ScaffoldAction[];
   /** 这一屏后续要做的事 */
-  todo?: string[];
+  todo?: readonly string[];
+  /** 插在说明和待办之间的真实内容 */
+  children?: React.ReactNode;
   /**
    * 是否自己吃掉底部安全区。
    * 标签栏内的页面交给标签栏处理,压栈页自己处理。
@@ -43,9 +46,11 @@ export function ScreenScaffold({
   params,
   actions,
   todo,
+  children,
   bottomInset = false,
 }: Props) {
   const insets = useSafeAreaInsets();
+  const { t } = useI18n();
 
   const contentStyle: ViewStyle = {
     padding: spacing.lg,
@@ -63,16 +68,18 @@ export function ScreenScaffold({
         <Text style={styles.description}>{description}</Text>
       </View>
 
+      {children}
+
       {params !== undefined && Object.keys(params).length > 0 ? (
         <View style={styles.card}>
-          <Text style={styles.cardLabel}>Route params</Text>
+          <Text style={styles.cardLabel}>{t('common.routeParams')}</Text>
           <Text style={styles.code}>{JSON.stringify(params, null, 2)}</Text>
         </View>
       ) : null}
 
       {todo && todo.length > 0 ? (
         <View style={styles.card}>
-          <Text style={styles.cardLabel}>To do</Text>
+          <Text style={styles.cardLabel}>{t('common.todo')}</Text>
           {todo.map(item => (
             <View key={item} style={styles.todoRow}>
               <View style={styles.bullet} />

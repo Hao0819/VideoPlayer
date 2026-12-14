@@ -7,6 +7,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useI18n } from '../i18n/I18nProvider';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { MIN_TOUCH, colors, fontSize, radius, spacing } from '../theme';
 import type { RootStackParamList } from '../navigation/types';
@@ -19,6 +20,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Player'>;
  */
 export function PlayerScreen({ route, navigation }: Props) {
   const insets = useSafeAreaInsets();
+  const { t } = useI18n();
   const { title } = route.params;
 
   return (
@@ -27,10 +29,8 @@ export function PlayerScreen({ route, navigation }: Props) {
 
       {/* 视频画面占位,铺满整屏 */}
       <View style={styles.surface}>
-        <Text style={styles.surfaceText}>Video surface</Text>
-        <Text style={styles.surfaceHint}>
-          react-native-video (ExoPlayer){'\n'}falls back to the VLC core
-        </Text>
+        <Text style={styles.surfaceText}>{t('player.surface')}</Text>
+        <Text style={styles.surfaceHint}>{t('player.surfaceHint')}</Text>
       </View>
 
       {/* 顶部:返回 + 标题 + ⋯ */}
@@ -38,18 +38,18 @@ export function PlayerScreen({ route, navigation }: Props) {
         <Pressable
           onPress={() => navigation.goBack()}
           accessibilityRole="button"
-          accessibilityLabel="Back"
+          accessibilityLabel={t('common.back')}
           style={styles.iconButton}>
           <Text style={styles.iconGlyph}>‹</Text>
         </Pressable>
 
         <Text numberOfLines={1} style={styles.title}>
-          {title ?? 'Untitled'}
+          {title ?? t('player.untitled')}
         </Text>
 
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="More actions"
+          accessibilityLabel={t('common.moreActions')}
           style={styles.iconButton}>
           <Text style={styles.iconGlyph}>⋯</Text>
         </Pressable>
@@ -60,7 +60,7 @@ export function PlayerScreen({ route, navigation }: Props) {
         style={[styles.bottomBar, { paddingBottom: insets.bottom + spacing.md }]}>
         <View style={styles.badgeRow}>
           <View style={styles.badge}>
-            <Text style={styles.badgeText}>Decoder: ExoPlayer, hardware</Text>
+            <Text style={styles.badgeText}>{t('player.decoder')}</Text>
           </View>
         </View>
 
@@ -75,12 +75,12 @@ export function PlayerScreen({ route, navigation }: Props) {
         </View>
 
         <View style={styles.controlRow}>
-          {['Speed', 'Subtitles', 'Audio', 'Lock'].map(label => (
+          {(['player.speed', 'player.subtitles', 'player.audio', 'player.lock'] as const).map(key => (
             <Pressable
-              key={label}
+              key={key}
               accessibilityRole="button"
               style={styles.controlButton}>
-              <Text style={styles.controlText}>{label}</Text>
+              <Text style={styles.controlText}>{t(key)}</Text>
             </Pressable>
           ))}
         </View>

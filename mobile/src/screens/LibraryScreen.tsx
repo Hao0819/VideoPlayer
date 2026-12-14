@@ -2,43 +2,40 @@ import React from 'react';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { ScreenScaffold } from '../components/ScreenScaffold';
+import { useI18n } from '../i18n/I18nProvider';
 import type { RootStackParamList } from '../navigation/types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 export function LibraryScreen() {
   const navigation = useNavigation<Nav>();
+  const { t, tl } = useI18n();
 
   return (
     <ScreenScaffold
-      title="1 Library"
-      description="Folder grid, filters (All / Videos / Photos), recently added. The home screen."
-      todo={[
-        'Folder grid; cover is the photo the user picked, else the first item',
-        'Top filter: All / Videos / Photos',
-        'Recently added, horizontal list',
-        'Private folders show here but stay out of search results',
-      ]}
+      title={t('library.title')}
+      description={t('library.desc')}
+      todo={tl('library.todo')}
       actions={[
         {
-          label: 'New folder (sheet)',
+          label: t('library.newFolder'),
           tone: 'accent',
           onPress: () => navigation.navigate('NewFolder'),
         },
         {
-          label: 'Open “Uncategorized”',
+          label: t('library.openUncategorized'),
           onPress: () =>
             navigation.navigate('Folder', {
               folderId: 'uncategorized',
-              name: 'Uncategorized',
+              name: t('library.uncategorizedName'),
             }),
         },
         {
-          label: 'Open private folder (needs unlock)',
+          label: t('library.openPrivate'),
           onPress: () =>
             navigation.navigate('Unlock', {
               folderId: 'private-demo',
-              name: 'Private',
+              name: t('library.privateName'),
             }),
         },
       ]}
