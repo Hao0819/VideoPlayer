@@ -1,0 +1,33 @@
+# 仓库根目录的忽略规则。
+# mobile/ 下另有一份 React Native 模板自带的 .gitignore,覆盖 node_modules、
+# android/build、local.properties 等,这里不重复。
+
+# 操作系统
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 编辑器
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# 日志与临时文件
+*.log
+*.tmp
+
+# 桌面版(Python + PySide6 + mpv,阶段性开发)
+desktop/.venv/
+desktop/venv/
+desktop/__pycache__/
+desktop/**/__pycache__/
+desktop/*.egg-info/
+desktop/build/
+desktop/dist/
+*.py[cod]
+
+# 媒体测试素材:格式测试清单用的样片体积大,不进仓库
+testdata/
+samples/

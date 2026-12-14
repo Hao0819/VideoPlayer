@@ -1,0 +1,42 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!--
+      android:enableOnBackInvokedCallback="false"
+      关掉预测性返回,让系统返回键重新走 onBackPressed(),RN 才能把它转给
+      BackHandler 和 React Navigation。
+
+      原因:RN 的 ReactActivity 只在 AndroidVersion.isAtLeastTargetSdk36() 为真时
+      才注册 OnBackPressedCallback,而该方法要求「设备 SDK_INT >= 36」。本机是
+      Android 15 (SDK_INT 35),判断为 false,回调不注册;同时 targetSdk 37 >= 35
+      又让 Android 15 默认开启预测性返回、不再调 onBackPressed()。两边一夹,
+      返回键彻底失效。
+
+      以后设备升到 Android 16 (SDK_INT 36) 时,系统会强制预测性返回、忽略本开关,
+      但那时 RN 自己的回调会注册,所以两种情况都能覆盖,这一行可以一直留着。
+    -->
+    <application
+      android:name=".MainApplication"
+      android:enableOnBackInvokedCallback="false"
+      android:label="@string/app_name"
+      android:icon="@mipmap/ic_launcher"
+      android:roundIcon="@mipmap/ic_launcher_round"
+      android:allowBackup="false"
+      android:theme="@style/AppTheme"
+      android:usesCleartextTraffic="${usesCleartextTraffic}"
+      android:supportsRtl="true">
+      <activity
+        android:name=".MainActivity"
+        android:label="@string/app_name"
+        android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+        android:launchMode="singleTask"
+        android:windowSoftInputMode="adjustResize"
+        android:exported="true">
+        <intent-filter>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent-filter>
+      </activity>
+    </application>
+</manifest>
