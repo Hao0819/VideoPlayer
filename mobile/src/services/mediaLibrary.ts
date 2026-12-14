@@ -54,10 +54,21 @@ export async function loadMedia(options?: {
     first: options?.first ?? 60,
     after: options?.after,
     assetType: 'All',
-    // 只要纯 MediaStore 列读取的字段。
+    // 只要 'fileSize'。这个列表是踩出来的,别随便往里加:
     //
-    // 不要加 'playableDuration' 和 'imageSize' —— camera-roll 7.10.2 为这两个
-    // 字段对视频调用 MediaMetadataRetriever,而那段代码有 bug:
+    // 'filename' —— 真凶。库里是这么实现的:
+    //
+    //   if (includeFilename) {
+    //     File file = new File(media.getString(dataIndex));   // dataIndex = MediaColumns.DATA
+    //     image.putString("filename", file.getName());
+    //   }
+    //
+    // DATA(_data,磁盘真实路径)自 Android 10 起废弃,Android 15 的分区存储下
+    // 对多数媒体返回 null。new File(null) 抛 NullPointerException,没人接,
+    // 直接杀进程。dumpsys activity exit-info 里是 reason=4 APP CRASH(EXCEPTION)。
+    //
+    // 'playableDuration' 和 'imageSize' —— 对视频调用 MediaMetadataRetriever,
+    // 那段代码也有 bug:
     //
     //   try { retriever.setDataSource(fd); }
     //   catch (RuntimeException e) { /* 吞掉 */ }
@@ -67,7 +78,7 @@ export async function loadMedia(options?: {
     // setDataSource 失败后它照样调 extractMetadata,此时 retriever 没有数据源,
     // 抛的是 IllegalStateException,不在 catch 的类型里 —— 未捕获,进程直接死。
     // 本机没有 AV1 硬解,相册里有一个 AV1 视频就必崩。
-    include: ['filename', 'fileSize'],
+    include: ['fileSize'],
   });
 
   const items: MediaItem[] = result.edges.map(edge => {
@@ -78,6 +89,9 @@ export async function loadMedia(options?: {
     return {
       uri: image.uri,
       type: isVideo(node.type) ? 'video' : 'photo',
+      // filename 恒为 null(见上面 include 的注释),这里退化成 content uri 末尾的
+      // 媒体 id。真实文件名要等自己查 MediaStore 的 DISPLAY_NAME 列,
+      // 导入流程需要它时再做。
       filename: image.filename ?? image.uri.split('/').pop() ?? 'unknown',
       width: image.width,
       height: image.height,
