@@ -205,3 +205,44 @@ MagicOS 常把 USB 模式重置回「仅充电」,连不上先改成**传输文�
 
 > 芯片实际支持的编码列表不要凭规格表推断。阶段 3 做格式扩展时在 App 里加调试页,
 > 用 `MediaCodecList` 枚举本机真实解码器,以那个结果为准。
+
+## MagicOS 把 logcat 静音了(Honor 90 Lite)
+
+症状:App 在真机上崩溃,但 `adb logcat` 里**什么都没有** —— 没有 `FATAL`、
+没有 `AndroidRuntime` 栈、没有 `ReactNativeJS`,`-b crash` 和 `-b events`
+两个缓冲区也是空的。看起来像「进程无声死亡」。
+
+原因不在 App。查属性:
+
+```powershell
+adb shell getprop persist.log.tag
+```
+
+MagicOS 出厂值是 `S`(Silent),即全局默认日志等级为静默,只有被显式放行的
+tag 才输出。验证方法 —— 从 shell 写一条日志再读回:
+
+```powershell
+adb shell log -p e -t PROBE "hello"; adb logcat -d -t 100 | Select-String PROBE
+```
+
+读不到就是被静音了。
+
+这意味着:**崩溃时拿不到栈,不代表崩溃不是 Java 异常。** 曾经因此把一个
+未捕获的 `IllegalStateException` 误判成原生崩溃。
+
+放开当前这次开机的日志:
+
+```powershell
+adb shell setprop log.tag D
+```
+
+`persist.log.tag` 需要 root 才能永久改,所以**每次重启后要重设**。
+设完再跑一次上面的 probe 确认生效。
+
+即使没有日志,仍然可以定位:进程生死能从厂商自己的 tag 看出来,它们没被静音。
+
+```powershell
+adb logcat -d | Select-String "MTK_APPList.*mediaplayer"
+```
+
+`state:RESUMED` → `state:DEAD` 的时间点就是崩溃时刻。

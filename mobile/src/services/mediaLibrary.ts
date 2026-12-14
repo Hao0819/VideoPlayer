@@ -9,11 +9,18 @@ export type MediaItem = {
   uri: string;
   type: 'photo' | 'video';
   filename: string;
+  /** 宽高。同样因为绕开了 imageSize,目前可能是 0 */
   width: number;
   height: number;
   /** 字节。部分机型取不到,为 undefined */
   size?: number;
-  /** 视频时长,毫秒 */
+  /**
+   * 视频时长,毫秒。
+   *
+   * 目前恒为 undefined:取它必须让 camera-roll 走 MediaMetadataRetriever,
+   * 而那条路径会崩(见 loadMedia 里的注释)。缩略图角标的渲染逻辑已经写好,
+   * 等换成自己查 MediaStore 的 DURATION 列之后就能用上。
+   */
   durationMs?: number;
   /** 拍摄或加入相册的时间,毫秒时间戳 */
   createdAt?: number;
@@ -47,7 +54,20 @@ export async function loadMedia(options?: {
     first: options?.first ?? 60,
     after: options?.after,
     assetType: 'All',
-    include: ['filename', 'fileSize', 'imageSize', 'playableDuration'],
+    // 只要纯 MediaStore 列读取的字段。
+    //
+    // 不要加 'playableDuration' 和 'imageSize' —— camera-roll 7.10.2 为这两个
+    // 字段对视频调用 MediaMetadataRetriever,而那段代码有 bug:
+    //
+    //   try { retriever.setDataSource(fd); }
+    //   catch (RuntimeException e) { /* 吞掉 */ }
+    //   try { Integer.parseInt(retriever.extractMetadata(KEY_DURATION)); }
+    //   catch (NumberFormatException e) { ... }
+    //
+    // setDataSource 失败后它照样调 extractMetadata,此时 retriever 没有数据源,
+    // 抛的是 IllegalStateException,不在 catch 的类型里 —— 未捕获,进程直接死。
+    // 本机没有 AV1 硬解,相册里有一个 AV1 视频就必崩。
+    include: ['filename', 'fileSize'],
   });
 
   const items: MediaItem[] = result.edges.map(edge => {
