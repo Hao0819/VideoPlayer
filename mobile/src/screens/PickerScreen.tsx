@@ -16,8 +16,9 @@ import { colors, fontSize, spacing } from '../theme';
 type Status = 'checking' | 'loading' | 'ready' | 'error';
 
 /**
- * 触发一个异步动作但不等待它。
- * 这些操作(查权限、跳设置)失败都不该让界面崩掉,所以吞掉 rejection。
+ * Fire an async action without waiting for it.
+ * None of these (checking permission, opening settings) should take the UI
+ * down when they fail, so the rejection is swallowed.
  */
 function fireAndForget(run: () => Promise<unknown>): void {
   run().catch(() => {});
@@ -58,8 +59,9 @@ export function PickerScreen() {
   }, [refresh]);
 
   /**
-   * 从系统设置改完权限回到 App 时重新查一遍。
-   * 不这么做的话,用户去设置里放开了权限,回来界面还停在「被拒绝」。
+   * Re-check when the app comes back from system settings.
+   * Without this, a user who grants access there returns to a screen still
+   * showing "access denied".
    */
   useEffect(() => {
     const sub = AppState.addEventListener('change', state => {

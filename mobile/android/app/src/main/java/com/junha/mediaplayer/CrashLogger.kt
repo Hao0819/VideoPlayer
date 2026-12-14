@@ -10,17 +10,18 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * 把未捕获异常写进应用私有目录。
+ * Write uncaught exceptions to the app's private storage.
  *
- * 为什么需要它:测试机(Honor 90 Lite / MagicOS)把 logcat 全局静音了
- * —— persist.log.tag=S,而且 `adb shell setprop log.tag D` 也改不动。
- * 结果是 AndroidRuntime 的 FATAL 栈根本读不到,崩溃看起来像「进程无声死亡」。
+ * Why this exists: the test device (Honor 90 Lite / MagicOS) silences logcat
+ * globally with persist.log.tag=S, and `adb shell setprop log.tag D` does not
+ * take either. The AndroidRuntime FATAL stack never reaches the host, so a
+ * crash looks like the process dying without a word.
  *
- * 调试包可以直接读出来,不需要 root:
+ * On a debug build it reads back without root:
  *   adb shell run-as com.junha.mediaplayer cat files/crash.txt
  *
- * 只在 debug 包里安装。它不吞异常 —— 写完之后仍然交给原来的处理器,
- * 崩溃行为和原先完全一致。
+ * Installed on debug builds only. It swallows nothing: the previous handler
+ * still runs afterwards, so crash behaviour is exactly as it was.
  */
 object CrashLogger {
 
@@ -47,7 +48,7 @@ object CrashLogger {
         Log.e(TAG, "Failed to record crash", t)
       }
 
-      // 不改变崩溃行为:原样交回去
+      // Leave crash behaviour alone: hand it straight back
       previous?.uncaughtException(thread, throwable)
     }
   }

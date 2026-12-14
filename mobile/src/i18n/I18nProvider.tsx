@@ -21,9 +21,9 @@ const STORAGE_KEY = 'settings.language';
 type I18nValue = {
   lang: Lang;
   setLang: (next: Lang) => void;
-  /** 取一条文案,可带 {name} 这样的占位符 */
+  /** Read one string, optionally filling {name} placeholders */
   t: (key: StringKey, vars?: Record<string, string>) => string;
-  /** 取一组文案(待办清单那种) */
+  /** Read a list of strings, such as a to-do list */
   tl: (key: ListKey) => readonly string[];
 };
 
@@ -36,8 +36,9 @@ function isLang(value: unknown): value is Lang {
 }
 
 /**
- * 首次启动时跟随系统语言。
- * Hermes 在 Android 上带 Intl,但不保证一定可用,所以兜一层 try。
+ * Follow the system language on first launch.
+ * Hermes ships Intl on Android but it is not guaranteed to be there, hence
+ * the try.
  */
 function detectLang(): Lang {
   try {
@@ -52,7 +53,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>(detectLang);
   const [ready, setReady] = useState(false);
 
-  // 读回上次的选择。读完才渲染,避免界面先闪一下英文再跳成中文。
+  // Read back the stored choice. Rendering waits for it, so the UI does not
+  // flash English before switching to the saved language.
   useEffect(() => {
     let active = true;
     AsyncStorage.getItem(STORAGE_KEY)
@@ -62,7 +64,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
         }
       })
       .catch(() => {
-        // 读不出来就用跟随系统的默认值,不打断启动
+        // If it cannot be read, fall back to the system default rather than
+        // holding up startup
       })
       .finally(() => {
         if (active) {
@@ -77,7 +80,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const setLang = useCallback((next: Lang) => {
     setLangState(next);
     AsyncStorage.setItem(STORAGE_KEY, next).catch(() => {
-      // 存不进去也不影响本次使用,下次启动回到系统默认
+      // Failing to store it does not affect this run; the next launch just
+      // falls back to the system default
     });
   }, []);
 
@@ -115,7 +119,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 export function useI18n(): I18nValue {
   const value = useContext(I18nContext);
   if (!value) {
-    throw new Error('useI18n 必须在 I18nProvider 内部使用');
+    throw new Error('useI18n must be called inside I18nProvider');
   }
   return value;
 }

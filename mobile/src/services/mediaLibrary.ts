@@ -1,50 +1,52 @@
 import { CameraRoll } from '@react-native-camera-roll/camera-roll';
 
 /**
- * 相册里的一项。字段按方案里的 Asset 模型取,
- * 导入时直接映射过去,不用再转一层。
+ * One item in the gallery. The fields follow the Asset model from the plan,
+ * so importing maps straight across with no intermediate shape.
  */
 export type MediaItem = {
-  /** 相册里的 uri,在导入前作为唯一标识 */
+  /** The gallery uri; the identity of an item until it is imported */
   uri: string;
   type: 'photo' | 'video';
   filename: string;
-  /** 宽高。同样因为绕开了 imageSize,目前可能是 0 */
+  /** Size in pixels. May be 0, since imageSize is skipped as well */
   width: number;
   height: number;
-  /** 字节。部分机型取不到,为 undefined */
+  /** Bytes. Undefined on devices that do not report it */
   size?: number;
   /**
-   * 视频时长,毫秒。
+   * Video duration in milliseconds.
    *
-   * 目前恒为 undefined:取它必须让 camera-roll 走 MediaMetadataRetriever,
-   * 而那条路径会崩(见 loadMedia 里的注释)。缩略图角标的渲染逻辑已经写好,
-   * 等换成自己查 MediaStore 的 DURATION 列之后就能用上。
+   * Always undefined for now: reading it sends camera-roll through
+   * MediaMetadataRetriever, and that path crashes (see the comment in
+   * loadMedia). The duration badge is already written and will light up once
+   * we query the MediaStore DURATION column ourselves.
    */
   durationMs?: number;
-  /** 拍摄或加入相册的时间,毫秒时间戳 */
+  /** When it was taken or added, as a millisecond timestamp */
   createdAt?: number;
 };
 
 export type MediaPage = {
   items: MediaItem[];
-  /** 还有更多可翻 */
+  /** There are more pages after this one */
   hasNextPage: boolean;
-  /** 下一页的游标,传回 loadMedia 的 after */
+  /** Cursor for the next page; pass it back as loadMedia's after */
   endCursor?: string;
 };
 
 /**
- * camera-roll 在 Android 上把 node.type 返回成 MIME 串(video/mp4),
- * 在 iOS 上返回 'image' / 'video'。两种都认。
+ * camera-roll reports node.type as a MIME string on Android (video/mp4) and
+ * as 'image' / 'video' on iOS. Accept both.
  */
 function isVideo(nodeType: string | undefined): boolean {
   return typeof nodeType === 'string' && nodeType.toLowerCase().includes('video');
 }
 
 /**
- * 读取相册。部分授权时系统只会返回用户选中的那些,
- * 这里不做特殊处理 —— 拿到多少就是多少,能否看到全部由权限层判定并提示。
+ * Read the gallery. Under partial access the system returns only the items
+ * the user picked; nothing special happens here. We take what we are given,
+ * and the permission layer decides whether to say the view is incomplete.
  */
 export async function loadMedia(options?: {
   first?: number;
@@ -54,30 +56,34 @@ export async function loadMedia(options?: {
     first: options?.first ?? 60,
     after: options?.after,
     assetType: 'All',
-    // 只要 'fileSize'。这个列表是踩出来的,别随便往里加:
+    // Only 'fileSize'. This list was arrived at the hard way; do not add to
+    // it casually:
     //
-    // 'filename' —— 真凶。库里是这么实现的:
+    // 'filename' -- the one that crashed us. The library implements it as:
     //
     //   if (includeFilename) {
     //     File file = new File(media.getString(dataIndex));   // dataIndex = MediaColumns.DATA
     //     image.putString("filename", file.getName());
     //   }
     //
-    // DATA(_data,磁盘真实路径)自 Android 10 起废弃,Android 15 的分区存储下
-    // 对多数媒体返回 null。new File(null) 抛 NullPointerException,没人接,
-    // 直接杀进程。dumpsys activity exit-info 里是 reason=4 APP CRASH(EXCEPTION)。
+    // DATA (_data, the real on-disk path) has been deprecated since Android
+    // 10 and returns null for most media under scoped storage on Android 15.
+    // new File(null) throws NullPointerException, nothing catches it, and the
+    // process dies. dumpsys activity exit-info reports it as
+    // reason=4 APP CRASH(EXCEPTION).
     //
-    // 'playableDuration' 和 'imageSize' —— 对视频调用 MediaMetadataRetriever,
-    // 那段代码也有 bug:
+    // 'playableDuration' and 'imageSize' -- these call
+    // MediaMetadataRetriever for videos, and that code is broken too:
     //
     //   try { retriever.setDataSource(fd); }
-    //   catch (RuntimeException e) { /* 吞掉 */ }
+    //   catch (RuntimeException e) { /* swallowed */ }
     //   try { Integer.parseInt(retriever.extractMetadata(KEY_DURATION)); }
     //   catch (NumberFormatException e) { ... }
     //
-    // setDataSource 失败后它照样调 extractMetadata,此时 retriever 没有数据源,
-    // 抛的是 IllegalStateException,不在 catch 的类型里 —— 未捕获,进程直接死。
-    // 本机没有 AV1 硬解,相册里有一个 AV1 视频就必崩。
+    // When setDataSource fails it calls extractMetadata anyway, on a
+    // retriever with no data source. That throws IllegalStateException, which
+    // the catch does not cover, so it goes uncaught and kills the process.
+    // This device has no AV1 hardware decode, so one AV1 clip is enough.
     include: ['fileSize'],
   });
 
@@ -89,9 +95,10 @@ export async function loadMedia(options?: {
     return {
       uri: image.uri,
       type: isVideo(node.type) ? 'video' : 'photo',
-      // filename 恒为 null(见上面 include 的注释),这里退化成 content uri 末尾的
-      // 媒体 id。真实文件名要等自己查 MediaStore 的 DISPLAY_NAME 列,
-      // 导入流程需要它时再做。
+      // filename is always null (see the include comment above), so this
+      // degrades to the media id at the end of the content uri. The real name
+      // needs a MediaStore DISPLAY_NAME query, which we will write when the
+      // import flow needs it.
       filename: image.filename ?? image.uri.split('/').pop() ?? 'unknown',
       width: image.width,
       height: image.height,
@@ -114,7 +121,7 @@ export async function loadMedia(options?: {
   };
 }
 
-/** 视频时长格式化成 m:ss,给缩略图角标用 */
+/** Format a duration as m:ss for the thumbnail badge */
 export function formatDuration(durationMs: number): string {
   const total = Math.round(durationMs / 1000);
   const minutes = Math.floor(total / 60);

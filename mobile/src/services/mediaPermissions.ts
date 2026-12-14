@@ -6,22 +6,22 @@ import {
 } from 'react-native';
 
 /**
- * 相册访问权限的三种状态。
+ * The three states of gallery access.
  *
- * 关键点:API 34+ 存在「部分授权」—— 用户只放行自己挑的那几张。
- * 这时 PermissionsAndroid.request() 返回的仍然是 'granted',
- * 如果按「granted 就等于能读全部」来写,bug 会藏得很深:
- * 列表只少了一部分,看起来像相册本来就这么点东西。
+ * The one that matters: API 34+ has partial access, where the user shares
+ * only the items they picked. PermissionsAndroid.request() still reports
+ * 'granted' in that case. Treating granted as "we can read everything" hides
+ * the bug well: the list is merely short, which looks like a small gallery.
  *
- * 判定依据是官方约定的组合:
- *   READ_MEDIA_VISUAL_USER_SELECTED 被授予,
- *   而 READ_MEDIA_IMAGES / READ_MEDIA_VIDEO 没有  →  部分授权
+ * The documented way to tell them apart is the combination:
+ *   READ_MEDIA_VISUAL_USER_SELECTED granted,
+ *   READ_MEDIA_IMAGES / READ_MEDIA_VIDEO not  ->  partial access
  */
 export type MediaAccess = 'full' | 'partial' | 'denied';
 
 const P = PermissionsAndroid.PERMISSIONS;
 
-/** Android 的 API 级别。非 Android 返回 0。 */
+/** The Android API level. Returns 0 off Android. */
 function apiLevel(): number {
   if (Platform.OS !== 'android') {
     return 0;
@@ -30,10 +30,11 @@ function apiLevel(): number {
   return typeof raw === 'number' ? raw : Number.parseInt(String(raw), 10);
 }
 
-/** 当前该向系统申请哪几项,取决于 API 级别 */
+/** Which permissions to ask for, which depends on the API level */
 function wantedPermissions(api: number): Permission[] {
   if (api >= 34) {
-    // 带上 VISUAL_USER_SELECTED,系统弹窗才会出现「选择照片和视频」
+    // Including VISUAL_USER_SELECTED is what puts "Select photos and videos"
+    // in the system dialog
     return [
       P.READ_MEDIA_IMAGES,
       P.READ_MEDIA_VIDEO,
@@ -46,7 +47,7 @@ function wantedPermissions(api: number): Permission[] {
   return [P.READ_EXTERNAL_STORAGE];
 }
 
-/** 只查当前状态,不弹窗 */
+/** Read the current state without prompting */
 export async function checkMediaAccess(): Promise<MediaAccess> {
   if (Platform.OS !== 'android') {
     return 'full';
@@ -78,10 +79,11 @@ export async function checkMediaAccess(): Promise<MediaAccess> {
 }
 
 /**
- * 弹窗申请,然后重新查一遍真实状态。
+ * Prompt, then read the real state again.
  *
- * 不直接看 requestMultiple 的返回值 —— 部分授权时它给的也是 'granted',
- * 只有 checkMediaAccess() 的组合判定才分得清。
+ * The return value of requestMultiple is not enough: it says 'granted' for
+ * partial access too. Only the combination checkMediaAccess() looks at can
+ * tell the two apart.
  */
 export async function requestMediaAccess(): Promise<MediaAccess> {
   if (Platform.OS !== 'android') {
@@ -90,14 +92,16 @@ export async function requestMediaAccess(): Promise<MediaAccess> {
   try {
     await PermissionsAndroid.requestMultiple(wantedPermissions(apiLevel()));
   } catch {
-    // 弹窗被系统拒绝打开(例如短时间内重复申请),按当前实际状态处理
+    // The system can refuse to show the dialog, for instance when asked
+    // repeatedly in quick succession. Fall through to the current state.
   }
   return checkMediaAccess();
 }
 
 /**
- * 跳到本应用的系统设置页。
- * 部分授权想升到完全授权,只能用户自己去设置里改,App 无法再次弹窗索要。
+ * Open this app's page in system settings.
+ * Going from partial to full access is only possible there: the app cannot
+ * ask for it again with a dialog.
  */
 export function openAppSettings(): Promise<void> {
   return Linking.openSettings();

@@ -9,7 +9,8 @@ import type { RootStackParamList } from '../navigation/types';
 type Props = NativeStackScreenProps<RootStackParamList, 'Photo'>;
 
 /**
- * 8 照片查看。全屏沉浸式,底部缩略图条,控件自己吃安全区。
+ * 8 Photo viewer. Immersive full screen with a thumbnail strip at the
+ * bottom; the controls absorb the safe-area insets themselves.
  */
 export function PhotoScreen({ route, navigation }: Props) {
   const insets = useSafeAreaInsets();

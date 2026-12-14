@@ -1,34 +1,36 @@
 /**
- * 界面文案。英文是基准,中文用 Record<Key, ...> 强制对齐 ——
- * 漏翻一条就过不了 tsc,不会出现半中半英。
+ * UI strings. English is the source of truth; the Chinese table is typed as
+ * Record<Key, ...> so that a missing entry fails tsc rather than shipping a
+ * screen that is half translated.
  *
- * 值可以是字符串,也可以是字符串数组(用于待办清单那种列表)。
- * 取值分别用 t() 和 tl(),类型上互不串台。
+ * A value is either a string or an array of strings, the latter for lists
+ * such as the to-do blocks. They are read with t() and tl(), which the types
+ * keep apart.
  */
 
 export const LANGUAGES = ['en', 'zh'] as const;
 export type Lang = (typeof LANGUAGES)[number];
 
-/** 语言切换控件上显示的名字,始终用各自的语言写,不翻译 */
+/** Names shown in the language switch: always in their own language, never translated */
 export const LANGUAGE_LABELS: Record<Lang, string> = {
   en: 'English',
   zh: '中文',
 };
 
 const en = {
-  // 通用
+  // Common
   'common.routeParams': 'Route params',
   'common.todo': 'To do',
   'common.cancel': 'Cancel',
   'common.back': 'Back',
   'common.moreActions': 'More actions',
 
-  // 标签栏
+  // Tab bar
   'tab.library': 'Library',
   'tab.import': 'Import',
   'tab.settings': 'Settings',
 
-  // 1 资源库
+  // 1 Library
   'library.heading': 'My library',
   'library.stats': '{videos} videos · {photos} photos',
   'library.search': 'Search',
@@ -45,7 +47,7 @@ const en = {
   'library.recentSection': 'Recently added',
   'library.noRecent': 'Nothing imported yet.',
 
-  // 2 新建文件夹
+  // 2 New folder
   'newFolder.title': '2 New folder',
   'newFolder.desc':
     'Name, optional cover photo, private toggle. Bottom sheet.',
@@ -57,7 +59,7 @@ const en = {
   ],
   'newFolder.create': 'Create',
 
-  // 3 文件夹内容
+  // 3 Folder contents
   'folder.title': '3 Folder contents',
   'folder.desc':
     'Thumbnail grid for “{name}”. Selecting items reveals “Move to / Export to gallery / Delete” at the bottom.',
@@ -71,7 +73,7 @@ const en = {
   'folder.viewPhoto': 'View a photo',
   'folder.moveSelection': 'Move selection to… (sheet)',
 
-  // 4 移动到文件夹
+  // 4 Move to folder
   'moveTo.title': '4 Move to folder',
   'moveTo.desc': 'Pick a destination folder, or create a new one. Bottom sheet.',
   'moveTo.todo': [
@@ -81,7 +83,7 @@ const en = {
   ],
   'moveTo.confirm': 'Move here',
 
-  // 5 从相册选择
+  // 5 Pick from gallery
   'picker.title': '5 Pick from gallery',
   'picker.desc':
     'Choose photos and videos, set the destination folder, toggle “Delete originals after import”.',
@@ -114,7 +116,7 @@ const en = {
     'Permission is resolved. Nothing has been read from the gallery yet.',
   'picker.errorTitle': 'Could not read the gallery',
 
-  // 6 导入搬运中
+  // 6 Import in progress
   'importing.title': '6 Importing',
   'importing.desc':
     'Copy → verify → delete originals, with per-item progress. The core flow of the whole project.',
@@ -130,7 +132,7 @@ const en = {
   ],
   'importing.done': 'Done → back to Library',
 
-  // 7 视频播放
+  // 7 Video playback
   'player.surface': 'Video surface',
   'player.surfaceHint':
     'react-native-video (ExoPlayer)\nfalls back to the VLC core',
@@ -142,13 +144,13 @@ const en = {
   'player.lock': 'Lock',
   'player.sampleFile': 'sample.mkv',
 
-  // 8 照片查看
+  // 8 Photo viewer
   'photo.surface': 'Photo',
   'photo.surfaceHint':
     'expo-image / fast-image\nPinch to zoom, downsample huge images',
   'photo.meta': 'File info · dimensions · size · imported',
 
-  // 9 私密文件夹验证
+  // 9 Private folder unlock
   'unlock.title': '9 Unlock private folder',
   'unlock.desc':
     "Fingerprint or face unlock, with the app passcode as a fallback. On success we replace this screen with the folder, so Back doesn't land here again.",
@@ -161,7 +163,7 @@ const en = {
   ],
   'unlock.confirm': 'Unlock → open folder',
 
-  // 10 设置
+  // 10 Settings
   'settings.title': '10 Settings',
   'settings.desc': 'Security, playback, storage, about.',
   'settings.language': 'Language',
@@ -320,12 +322,12 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
 
 export type TranslationKey = keyof typeof en;
 
-/** 值是字符串的那些 key */
+/** The keys whose value is a string */
 export type StringKey = {
   [K in TranslationKey]: (typeof en)[K] extends readonly string[] ? never : K;
 }[TranslationKey];
 
-/** 值是字符串数组的那些 key */
+/** The keys whose value is an array of strings */
 export type ListKey = {
   [K in TranslationKey]: (typeof en)[K] extends readonly string[] ? K : never;
 }[TranslationKey];

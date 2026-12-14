@@ -14,11 +14,11 @@ import type { RootStackParamList } from './types';
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 /**
- * 根 Stack,三组:
- *   1. Tabs                       标签栏
- *   2. 压栈整屏(带返回头)        Folder / Unlock / Importing
- *   3. 底部弹层                   NewFolder / MoveTo
- *   4. 沉浸式全屏(自带控件)      Player / Photo
+ * The root stack, in four groups:
+ *   1. Tabs                                 the tab bar
+ *   2. Pushed screens with a back header    Folder / Unlock / Importing
+ *   3. Bottom sheets                        NewFolder / MoveTo
+ *   4. Immersive full screen, own controls  Player / Photo
  */
 export function RootNavigator() {
   return (

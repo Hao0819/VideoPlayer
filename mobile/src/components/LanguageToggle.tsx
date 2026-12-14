@@ -5,9 +5,10 @@ import { LANGUAGES, LANGUAGE_LABELS } from '../i18n/strings';
 import { MIN_TOUCH, colors, fontSize, radius, spacing } from '../theme';
 
 /**
- * 语言切换。两个选项横排,选中项用强调色。
- * 选项名各用各自的语言写,不跟着当前语言翻译 —— 看不懂当前语言的人
- * 也能找到自己那一项。
+ * Language switch: two options in a row, the selected one in the accent
+ * colour. Each option is labelled in its own language and is never
+ * translated, so someone who cannot read the current language can still
+ * find their own.
  */
 export function LanguageToggle() {
   const { lang, setLang, t } = useI18n();

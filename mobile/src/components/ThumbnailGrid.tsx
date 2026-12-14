@@ -14,11 +14,12 @@ import { colors, fontSize, radius, spacing } from '../theme';
 const COLUMNS = 3;
 
 /**
- * 虚拟化的缩略图网格,整屏使用。
+ * A virtualised thumbnail grid that fills the screen.
  *
- * 用 FlatList 而不是 map 铺开:相册动辄上千项,全量挂载会卡死。
- * 页头内容走 ListHeaderComponent —— 这样页头跟着一起滚,
- * 又不会出现「FlatList 套在 ScrollView 里」的嵌套列表问题。
+ * A FlatList rather than a map: galleries run to thousands of items and
+ * mounting them all freezes the app. Page header content goes through
+ * ListHeaderComponent, so it scrolls with the grid without nesting a list
+ * inside a ScrollView.
  */
 export function ThumbnailGrid({
   items,
@@ -59,7 +60,7 @@ export function ThumbnailGrid({
       keyExtractor={item => item.uri}
       renderItem={renderItem}
       numColumns={COLUMNS}
-      // RN 的类型不接受 null,只接受 Element 或 undefined
+      // RN's types take an Element or undefined here, but not null
       ListHeaderComponent={header ?? undefined}
       ListEmptyComponent={empty ?? undefined}
       onEndReached={onEndReached}

@@ -15,8 +15,10 @@ import type { RootStackParamList } from '../navigation/types';
 type Props = NativeStackScreenProps<RootStackParamList, 'Player'>;
 
 /**
- * 7 视频播放。全屏沉浸式:画面铺满,控件自己吃安全区。
- * 这里只搭壳,双引擎(react-native-video → VLC 兜底)在阶段 1 后半接入。
+ * 7 Video playback. Immersive full screen: the picture fills it and the
+ * controls absorb the safe-area insets themselves.
+ * A shell for now; the two engines (react-native-video, falling back to VLC)
+ * arrive in the second half of stage 1.
  */
 export function PlayerScreen({ route, navigation }: Props) {
   const insets = useSafeAreaInsets();
@@ -27,13 +29,13 @@ export function PlayerScreen({ route, navigation }: Props) {
     <View style={styles.root}>
       <StatusBar hidden />
 
-      {/* 视频画面占位,铺满整屏 */}
+      {/* Stand-in for the video surface, filling the screen */}
       <View style={styles.surface}>
         <Text style={styles.surfaceText}>{t('player.surface')}</Text>
         <Text style={styles.surfaceHint}>{t('player.surfaceHint')}</Text>
       </View>
 
-      {/* 顶部:返回 + 标题 + ⋯ */}
+      {/* Top bar: back, title, overflow */}
       <View style={[styles.topBar, { paddingTop: insets.top + spacing.sm }]}>
         <Pressable
           onPress={() => navigation.goBack()}
@@ -55,7 +57,7 @@ export function PlayerScreen({ route, navigation }: Props) {
         </Pressable>
       </View>
 
-      {/* 底部控件,吃掉手势条高度 */}
+      {/* Bottom controls, clearing the gesture bar */}
       <View
         style={[styles.bottomBar, { paddingBottom: insets.bottom + spacing.md }]}>
         <View style={styles.badgeRow}>

@@ -1,39 +1,39 @@
-# 手机版路由结构
+# Navigation structure
 
-对应设计稿 10 屏:https://claude.ai/artifact/1tueAs9ahpMmcw2PnvydAV
+Matches the ten screens in the design: https://claude.ai/artifact/1tueAs9ahpMmcw2PnvydAV
 
-## 树形
+## Tree
 
 ```
 GestureHandlerRootView
 └─ SafeAreaProvider
-   └─ NavigationContainer (深色主题,取自 src/theme.ts)
+   └─ NavigationContainer (dark theme, from src/theme.ts)
       └─ RootStack (native-stack)
          ├─ Tabs ─────────────────── BottomTabs
-         │    ├─ Library   1 资源库
-         │    ├─ Picker    5 从相册选择
-         │    └─ Settings  10 设置
+         │    ├─ Library   1 Library
+         │    ├─ Picker    5 Pick from gallery
+         │    └─ Settings  10 Settings
          │
-         ├─ 压栈整屏(带返回头)
-         │    ├─ Folder    3 文件夹内容(多选)
-         │    ├─ Unlock    9 私密文件夹验证
-         │    └─ Importing 6 导入搬运中
+         ├─ Pushed screens with a back header
+         │    ├─ Folder    3 Folder contents, multi-select
+         │    ├─ Unlock    9 Private folder unlock
+         │    └─ Importing 6 Import in progress
          │
-         ├─ 底部弹层(formSheet)
-         │    ├─ NewFolder 2 新建文件夹
-         │    └─ MoveTo    4 移动到文件夹
+         ├─ Bottom sheets (formSheet)
+         │    ├─ NewFolder 2 New folder
+         │    └─ MoveTo    4 Move to folder
          │
-         └─ 沉浸式全屏(自带控件,隐藏状态栏)
-              ├─ Player    7 视频播放
-              └─ Photo     8 照片查看
+         └─ Immersive full screen (own controls, status bar hidden)
+              ├─ Player    7 Video playback
+              └─ Photo     8 Photo viewer
 ```
 
-## 路由参数
+## Route params
 
-参数按数据模型(Folder / Asset)定,后面接真实数据不用改签名。
-定义在 `src/navigation/types.ts`。
+Params follow the data model (Folder / Asset), so wiring real data in later
+will not change these signatures. Defined in `src/navigation/types.ts`.
 
-| 路由 | 参数 |
+| Route | Params |
 |---|---|
 | `Folder` | `{ folderId: string; name: string }` |
 | `Unlock` | `{ folderId: string; name: string }` |
@@ -41,63 +41,85 @@ GestureHandlerRootView
 | `Photo` | `{ assetId: string; folderId?: string }` |
 | `Importing` | `{ assetIds: string[]; targetFolderId: string \| null; deleteOriginals: boolean }` |
 | `MoveTo` | `{ assetIds: string[] }` |
-| `NewFolder` | 无 |
+| `NewFolder` | none |
 
-`types.ts` 里用 `declare global` 扩展了 `ReactNavigation.RootParamList`,
-所以 `useNavigation()` 不传泛型也有类型提示。
+`types.ts` widens `ReactNavigation.RootParamList` through `declare global`, so
+`useNavigation()` is typed without passing a generic.
 
-## 两条值得记住的约定
+## Two conventions worth remembering
 
-**Unlock 验证通过用 `replace` 而不是 `navigate`。** 否则用户从私密文件夹返回时会退回
-验证屏,再按一次又回到文件夹,出不去。
+**A successful unlock uses `replace`, not `navigate`.** Otherwise going back
+from a private folder returns to the unlock screen, which sends the user
+forward into the folder again, with no way out.
 
-**移动文件夹只改 `Asset.folderId`,不搬动真实文件。** 文件夹是 App 内的逻辑分类,
-真实文件一直待在私有目录原地。
+**Moving between folders only changes `Asset.folderId`; no file is moved.**
+Folders are a logical grouping inside the app, and the real files stay where
+they are in private storage.
 
-## edge-to-edge 的处理方式
+## How edge-to-edge is handled
 
-Android 15 + targetSdk 37 强制 edge-to-edge,内容会铺到状态栏和手势条下面。
-三类页面处理方式不同:
+Android 15 with targetSdk 37 forces edge-to-edge, so content runs under the
+status bar and the gesture bar. The three kinds of screen differ:
 
-| 页面 | 怎么处理 |
+| Screen | Handling |
 |---|---|
-| 标签栏内三屏 | **底部**交给 bottom-tabs 自己算,不要给 `tabBarStyle` 设 `height`,一设就会被手势条压住。**顶部**要在 `TabNavigator` 的 `sceneStyle` 里加 `paddingTop: insets.top`,否则标题会钻到状态栏下面(实测踩过) |
-| 压栈整屏 / 弹层 | `ScreenScaffold` 的 `bottomInset` 开关,用 `useSafeAreaInsets()` 加到 `paddingBottom` |
-| Player / Photo | 画面铺满,顶部控件加 `insets.top`、底部控件加 `insets.bottom`,状态栏 `hidden` |
+| The three inside the tab bar | **Bottom**: leave it to bottom-tabs, and do not set `height` on `tabBarStyle` — doing so puts the bar under the gesture bar. **Top**: add `paddingTop: insets.top` to `sceneStyle` in `TabNavigator`, or titles slide under the status bar (seen on the device) |
+| Pushed screens and sheets | The `bottomInset` flag on `ScreenScaffold`, which adds `useSafeAreaInsets()` to `paddingBottom` |
+| Player / Photo | The picture fills the screen; top controls add `insets.top`, bottom controls add `insets.bottom`, and the status bar is `hidden` |
 
-另外 RN 0.89 的 `StatusBar` 已经**移除** `backgroundColor` 和 `translucent` 两个
-prop —— 因为 Android 上 edge-to-edge 永远开启,没有给状态栏单独上色这回事了。
-只剩 `barStyle` / `hidden` / `animated` / `showHideTransition`。
+RN 0.89 has also **removed** the `backgroundColor` and `translucent` props from
+`StatusBar`: edge-to-edge is always on under Android, so colouring the status
+bar separately no longer exists. What remains is `barStyle`, `hidden`,
+`animated` and `showHideTransition`.
 
-## 骨架阶段的占位
+## Screens, real and scaffolded
 
-`src/components/ScreenScaffold.tsx` 是统一的占位屏:显示屏号、职责、收到的路由参数、
-待实现清单,以及可跳转的按钮。做真实页面时逐个替换掉,`theme.ts` 和路由类型保持不动。
+Real screens so far: **Library** and **Picker**.
 
-标签栏图标在 `src/components/TabIcon.tsx`,用 `View` 画的,没引图标库也没用 emoji。
-以后要换成 `react-native-svg` 的话只改这一个文件。
+`src/components/ThumbnailGrid.tsx` is the shared virtualised grid, a FlatList
+at three columns that takes page content through `ListHeaderComponent`. Picker
+uses it and Folder will. Do not go back to laying a page out with `map`: a
+gallery runs to thousands of items and mounting them all freezes the app.
 
-## 界面语言与系统返回键
+`src/components/ScreenScaffold.tsx` is the placeholder for everything else. It
+shows the screen number, what the screen is for, the route params it received,
+a list of what is still to build, and buttons to the screens it leads to. They
+get replaced one at a time, while `theme.ts` and the route types stay as they
+are.
 
-**界面支持英文和中文切换**,在「设置」页。首次启动跟随系统语言,之后记住用户的选择
-(AsyncStorage,key `settings.language`)。代码注释保留中文。
+Tab bar icons live in `src/components/TabIcon.tsx`, drawn from plain `View`s —
+no icon library, no emoji. Moving to `react-native-svg` later touches only that
+file.
 
-文案放在 `src/i18n/strings.ts`,扁平的点号 key。英文是基准,中文表声明为
-`Record<keyof typeof en, string | readonly string[]>` —— **漏翻一条 `tsc` 就报 TS2741**,
-不会出现半中半英的界面。取值用 `t()`(字符串)和 `tl()`(列表),两者在类型上互不串台;
-`t()` 支持 `{name}` 占位符。
+## Interface language
 
-`I18nProvider` 在读回存储值之前渲染 `null`,避免界面先闪一下错误语言再跳回来。
-语言选项名(English / 中文)各用各自的语言写、不跟着当前语言翻译,否则看不懂当前
-语言的人找不到自己那一项。
+**The interface switches between English and Mandarin** from the Settings
+screen. It follows the system language on first launch and remembers the choice
+afterwards (AsyncStorage, key `settings.language`).
 
-**系统返回键必须在 Manifest 里关掉预测性返回**,否则在 Android 13–15 上完全失效:
+Strings live in `src/i18n/strings.ts` under flat dotted keys. English is the
+source of truth, and the Chinese table is declared as
+`Record<keyof typeof en, string | readonly string[]>` — **a missing entry makes
+`tsc` fail with TS2741**, so a half-translated screen cannot ship. Values are
+read with `t()` for strings and `tl()` for lists, which the types keep apart;
+`t()` fills `{name}` placeholders.
+
+`I18nProvider` renders `null` until the stored value has been read, so the UI
+does not flash the wrong language first. The names in the language switch
+(English / 中文) are each written in their own language and are never
+translated, or someone who cannot read the current language could not find
+their own.
+
+## The system back button
+
+**Predictive back has to be turned off in the manifest**, or the back button
+does nothing at all on Android 13–15:
 
 ```xml
 <application android:enableOnBackInvokedCallback="false" ...>
 ```
 
-原因是 RN 0.89 的 `ReactActivity` 只在这个条件成立时才注册返回回调:
+RN 0.89's `ReactActivity` only registers its back callback when this holds:
 
 ```kotlin
 // react-native/ReactAndroid/.../util/AndroidVersion.kt
@@ -105,13 +127,16 @@ fun isAtLeastTargetSdk36(context: Context): Boolean =
     Build.VERSION.SDK_INT >= 36 && targetSdkVersion >= 36
 ```
 
-注意是 `Build.VERSION.SDK_INT >= 36`,要求**设备**跑 Android 16。而 Android 15
-(SDK_INT 35)对 targetSdk ≥ 35 的应用**已经**默认开启预测性返回、不再调
-`onBackPressed()`。于是在 Android 13–15 上:系统不走老路径,RN 的新回调又没注册,
-返回键两头落空。
+Note `Build.VERSION.SDK_INT >= 36`: it requires the **device** to run Android
+16. Meanwhile Android 15 (SDK_INT 35) **already** enables predictive back by
+default for apps at targetSdk 35 or above, and stops calling `onBackPressed()`.
+So on Android 13–15 the system skips the old path and RN never registers the
+new callback. The button falls between the two.
 
-关掉这个开关就回到 `onBackPressed()` 老路径,RN 能正常转给 `BackHandler` 和
-React Navigation。设备升到 Android 16 后系统会强制预测性返回、忽略此开关,但那时
-RN 自己的回调会注册,所以这一行可以一直留着,两种情况都覆盖。
+Turning the flag off returns to the `onBackPressed()` path, which RN forwards
+to `BackHandler` and React Navigation as usual. Once a device runs Android 16
+the system forces predictive back and ignores the flag, but by then RN
+registers its own callback, so the line covers both cases and can stay.
 
-改的是 Manifest,**必须重新构建**,Fast Refresh 不生效。
+This is a manifest change, so it **needs a rebuild**; Fast Refresh will not
+pick it up.

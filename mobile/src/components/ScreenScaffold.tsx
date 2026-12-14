@@ -18,27 +18,28 @@ export type ScaffoldAction = {
 };
 
 type Props = {
-  /** 设计稿里的屏号与名称,例如「3 文件夹内容(多选)」 */
+  /** The screen number and name from the design, e.g. "3 Folder contents" */
   title: string;
-  /** 这一屏负责什么 */
+  /** What this screen is for */
   description: string;
-  /** 路由收到的参数,骨架阶段直接显示出来便于核对 */
+  /** The route params, shown on screen while scaffolding so they can be checked */
   params?: object;
-  /** 可跳转的去处 */
+  /** Where this screen can navigate to */
   actions?: ScaffoldAction[];
-  /** 这一屏后续要做的事 */
+  /** What is still to be built here */
   todo?: readonly string[];
-  /** 插在说明和待办之间的真实内容 */
+  /** Real content, placed between the description and the to-do list */
   children?: React.ReactNode;
   /**
-   * 是否自己吃掉底部安全区。
-   * 标签栏内的页面交给标签栏处理,压栈页自己处理。
+   * Whether this screen absorbs the bottom safe-area inset itself.
+   * Screens inside the tab bar leave it to the tab bar; pushed screens do it.
    */
   bottomInset?: boolean;
 };
 
 /**
- * 骨架阶段的占位屏。真实内容做好后逐个替换掉。
+ * A placeholder screen for the scaffolding stage, replaced one by one as the
+ * real screens get built.
  */
 export function ScreenScaffold({
   title,

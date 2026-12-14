@@ -9,8 +9,8 @@ export type NoticeAction = {
 };
 
 /**
- * 一张提示卡:标题 + 说明 + 若干按钮。
- * 权限未授予、部分授权、读取失败三种情况共用。
+ * A notice card: title, body and some buttons.
+ * Shared by the permission-denied, partial-access and read-failure states.
  */
 export function NoticeCard({
   title,

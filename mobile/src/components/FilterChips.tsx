@@ -5,7 +5,7 @@ import { MIN_TOUCH, colors, fontSize, spacing } from '../theme';
 
 export type FilterOption = { value: MediaFilter; label: string };
 
-/** 全部 / 视频 / 照片。横向可滚,避免长语言下挤掉 */
+/** All / Videos / Photos. Scrolls horizontally so long labels are not clipped */
 export function FilterChips({
   options,
   value,

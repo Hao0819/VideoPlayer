@@ -1,34 +1,35 @@
 /**
- * 设计规范,抄自 UI 设计稿「视觉规范」一节。
- * 所有页面只从这里取值,不要在组件里写死颜色。
- * 设计稿:https://claude.ai/artifact/1tueAs9ahpMmcw2PnvydAV
+ * Design tokens, taken from the "visual spec" section of the UI design.
+ * Every screen reads its values from here; never hard-code a colour in a
+ * component.
+ * Design: https://claude.ai/artifact/1tueAs9ahpMmcw2PnvydAV
  */
 
 export const colors = {
-  /** 页面背景 */
+  /** Screen background */
   background: '#0E1014',
-  /** 卡片 */
+  /** Card surface */
   card: '#181B21',
-  /** 底部标签栏 */
+  /** Bottom tab bar */
   tabBar: '#12151A',
-  /** 边框 */
+  /** Borders */
   border: '#2A2F38',
-  /** 主文字 */
+  /** Primary text */
   textPrimary: '#F3F4F6',
-  /** 次文字 */
+  /** Secondary text */
   textSecondary: '#A3A9B5',
-  /** 强调色 */
+  /** Accent */
   accent: '#FF8A4C',
-  /** 危险操作 */
+  /** Destructive actions */
   danger: '#FF7A7A',
-  /** 强调色上的文字 */
+  /** Text on an accent background */
   onAccent: '#1A0E06',
 } as const;
 
 export const radius = {
   card: 14,
   button: 14,
-  /** 底部弹层顶部圆角 */
+  /** Top corners of a bottom sheet */
   sheet: 20,
 } as const;
 
@@ -41,22 +42,22 @@ export const spacing = {
   xxl: 32,
 } as const;
 
-/** 最小点击区域,设计稿要求 44 × 44 */
+/** Minimum touch target; the design calls for 44 x 44 */
 export const MIN_TOUCH = 44;
 
 export const fontSize = {
-  /** 资源库大标题 */
+  /** Library page title */
   display: 28,
   title: 24,
   heading: 17,
   body: 15,
-  /** 筛选胶囊、文字按钮 */
+  /** Filter chips and text buttons */
   chip: 14,
   label: 13,
-  /** 卡片上的计数等次要信息 */
+  /** Counts and other secondary text on cards */
   meta: 12,
   caption: 11,
 } as const;
 
-/** 设计稿基准尺寸,写布局时的参照 */
+/** The design reference size, to check layout against */
 export const DESIGN_SIZE = { width: 390, height: 844 } as const;

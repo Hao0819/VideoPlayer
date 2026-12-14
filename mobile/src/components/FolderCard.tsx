@@ -5,7 +5,7 @@ import { colors, fontSize, radius, spacing } from '../theme';
 
 const COVER_SLOTS = 4;
 
-/** 文件夹卡片:2×2 拼图封面 + 名称 + 计数,私密的右上角挂锁 */
+/** Folder card: a 2x2 cover collage, name and count, lock badge when private */
 export function FolderCard({
   folder,
   countLabel,
@@ -30,7 +30,8 @@ export function FolderCard({
       <View style={styles.cover}>
         {slots.map((uri, index) => (
           <View
-            // 槽位是固定的 4 格,位置本身就是身份,用下标做 key 是对的
+            // Four fixed slots: the position is the identity, so the index is
+            // the right key here
             key={index}
             style={styles.slot}>
             {uri ? (

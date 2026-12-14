@@ -1,15 +1,15 @@
 import type { MediaItem } from './mediaLibrary';
 
-/** 资源库首页的筛选项 */
+/** The filter on the library home screen */
 export type MediaFilter = 'all' | 'video' | 'photo';
 
 export type Folder = {
   id: string;
   name: string;
   itemCount: number;
-  /** 私密文件夹,打开前要过生物识别 */
+  /** A private folder; opening it requires biometric unlock */
   locked: boolean;
-  /** 封面拼图用的前 4 张缩略图。不足 4 张就渲染占位块 */
+  /** Up to four thumbnails for the cover collage; empty slots render as blocks */
   coverUris: readonly string[];
 };
 
@@ -28,16 +28,18 @@ const EMPTY: LibrarySnapshot = {
 };
 
 /**
- * 读取资源库。
+ * Read the library.
  *
- * 现在恒为空 —— App 自己的存储层还没建,导入流程(MVP 第 7 项)也还没做,
- * 所以库里确实一件东西都没有。这不是占位假数据:界面显示的空态是真实状态。
+ * Always empty for now. The app owns no storage layer yet and the import flow
+ * (MVP item 7) is not built, so the library really does hold nothing. The
+ * empty states on screen are the true state, not placeholder data.
  *
- * 这里就是之后接 SQLite 的接缝。folders / recent / 计数都从这一个函数出,
- * 界面不关心数据从哪来,换成真实查询时上层不用改。
+ * This is the seam the storage layer slots into. Folders, recents and the
+ * counts all come out of this one function, so swapping in a real query will
+ * not change anything above it.
  *
- * filter 目前没有用到,但签名先留着 —— 筛选要在查询层做,
- * 不能把全部数据读出来再在内存里过滤。
+ * filter is unused so far but stays in the signature: filtering belongs in
+ * the query, not in a pass over everything already read into memory.
  */
 export async function loadLibrary(
   _filter: MediaFilter,

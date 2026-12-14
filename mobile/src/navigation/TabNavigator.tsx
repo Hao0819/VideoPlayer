@@ -25,9 +25,10 @@ const renderSettingsIcon = ({ color }: IconProps) => (
 );
 
 /**
- * 底部标签栏:资源库 / 导入 / 设置。
- * 不设 height —— 交给 bottom-tabs 自己按安全区算,否则在 Android 15
- * 强制 edge-to-edge 下会被手势条压住。
+ * The bottom tab bar: Library / Import / Settings.
+ * Do not set a height -- let bottom-tabs derive it from the safe area.
+ * Android 15 forces edge-to-edge, and a fixed height ends up sitting under
+ * the gesture bar.
  */
 export function TabNavigator() {
   const insets = useSafeAreaInsets();
@@ -48,8 +49,9 @@ export function TabNavigator() {
           fontSize: fontSize.caption,
           fontWeight: '600',
         },
-        // Android 15 强制 edge-to-edge,内容默认铺到状态栏下面。
-        // 在这里统一吃掉 top inset,标签栏内所有页面都不用各自处理。
+        // Android 15 forces edge-to-edge, so content runs under the status
+        // bar by default. Absorbing the top inset here means no screen inside
+        // the tab bar has to handle it itself.
         sceneStyle: {
           backgroundColor: colors.background,
           paddingTop: insets.top,

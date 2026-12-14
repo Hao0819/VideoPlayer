@@ -3,12 +3,14 @@
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!--
-      相册读取权限,按 API 级别分三组。minSdk 24 ⇒ 老规则也要留着。
+      Gallery read permissions, in three groups by API level. minSdk is 24,
+      so the older rules have to stay.
 
-      API 33+ 把笼统的 READ_EXTERNAL_STORAGE 拆成了按类型的细分权限。
-      API 34+ 多出 READ_MEDIA_VISUAL_USER_SELECTED:用户可以只授权选中的若干张。
-      声明它之后,系统权限弹窗才会出现「选择照片和视频」这一项。
-      本机是 Android 15 (API 35),这条路径一定会走到。
+      API 33+ split the blanket READ_EXTERNAL_STORAGE into per-type grants.
+      API 34+ adds READ_MEDIA_VISUAL_USER_SELECTED, which lets the user share
+      only the items they pick. Declaring it is what puts "Select photos and
+      videos" in the system dialog.
+      The test device runs Android 15 (API 35), so that path is always taken.
     -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
@@ -19,17 +21,21 @@
 
     <!--
       android:enableOnBackInvokedCallback="false"
-      关掉预测性返回,让系统返回键重新走 onBackPressed(),RN 才能把它转给
-      BackHandler 和 React Navigation。
+      Turn predictive back off, so the system back button goes through
+      onBackPressed() again -- which is how RN forwards it to BackHandler and
+      React Navigation.
 
-      原因:RN 的 ReactActivity 只在 AndroidVersion.isAtLeastTargetSdk36() 为真时
-      才注册 OnBackPressedCallback,而该方法要求「设备 SDK_INT >= 36」。本机是
-      Android 15 (SDK_INT 35),判断为 false,回调不注册;同时 targetSdk 37 >= 35
-      又让 Android 15 默认开启预测性返回、不再调 onBackPressed()。两边一夹,
-      返回键彻底失效。
+      Why: RN's ReactActivity only registers its OnBackPressedCallback when
+      AndroidVersion.isAtLeastTargetSdk36() is true, and that method requires
+      the device's SDK_INT to be 36 or above. This device runs Android 15
+      (SDK_INT 35), so it is false and the callback is never registered. At
+      the same time targetSdk 37 >= 35 makes Android 15 enable predictive back
+      by default and stop calling onBackPressed(). Both paths are dead, and
+      the back button does nothing at all.
 
-      以后设备升到 Android 16 (SDK_INT 36) 时,系统会强制预测性返回、忽略本开关,
-      但那时 RN 自己的回调会注册,所以两种情况都能覆盖,这一行可以一直留着。
+      When a device reaches Android 16 (SDK_INT 36) the system forces
+      predictive back and ignores this flag, but by then RN registers its own
+      callback. Both cases are covered, so this line can stay.
     -->
     <application
       android:name=".MainApplication"

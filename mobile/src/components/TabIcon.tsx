@@ -9,8 +9,8 @@ type Props = {
 };
 
 /**
- * 标签栏图标。用 View 画,不引图标库、不用 emoji。
- * 等接入真实设计时可换成 react-native-svg。
+ * Tab bar icons, drawn from plain Views: no icon library, no emoji.
+ * Swap these for react-native-svg when the real design assets land.
  */
 export function TabIcon({ name, color }: Props) {
   if (name === 'library') {
@@ -77,7 +77,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 
-  // library:2 × 2 网格
+  // library: a 2 x 2 grid
   grid: {
     width: 20,
     height: 20,
@@ -92,7 +92,7 @@ const styles = StyleSheet.create({
     borderRadius: 2.5,
   },
 
-  // import:向下箭头落进托盘
+  // import: a down arrow dropping into a tray
   shaft: {
     position: 'absolute',
     top: 2,
@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 3,
   },
 
-  // settings:三条滑杆
+  // settings: three sliders
   sliders: {
     width: 20,
     justifyContent: 'space-between',
