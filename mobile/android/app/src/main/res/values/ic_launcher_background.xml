@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The artwork's own margin is pure white, so the adaptive icon's
+         background matches it and the mask never shows a seam. -->
+    <color name="ic_launcher_background">#FFFFFF</color>
+</resources>
