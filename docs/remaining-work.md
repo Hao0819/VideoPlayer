@@ -31,17 +31,26 @@ moved to a TextureView first. The player's existing tap, double tap and
 full screen gestures then have to be arbitrated against the pinch. Needs a
 rebuild.
 
-### Subtitle and audio track selection
-Nothing in the code touches either. `react-native-video` exposes the tracks;
-the player needs a menu for them.
-
-### A fallback for formats media3 cannot decode
-`onError` currently shows a message. Anything with no decoder on this phone
--- AV1 above all, since it has no hardware support -- simply does not play.
-A second engine (VLC) would be the answer, and it is a large dependency.
-
 ### Unpacking a zip into a folder
 See below.
+
+## Decided against
+
+The owner ruled both of these out on 2026-12-15. They are written down so
+they are not picked up again as oversights.
+
+### Subtitle and audio track selection
+Not wanted. `react-native-video` exposes the tracks and the player could
+offer a menu for them, but nothing in the library being watched needs one.
+
+### A fallback for formats media3 cannot decode
+Not wanted. A second engine means VLC, which is a large dependency, and the
+app is not worth that weight for the few files it would rescue.
+
+The consequence is deliberate and worth stating plainly: anything this phone
+has no decoder for will never play here. AV1 above all, since the chipset
+has no hardware support for it. `onError` showing a message is the final
+behaviour for those, not a placeholder.
 
 ## Not yet exercised
 
