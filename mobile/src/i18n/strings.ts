@@ -24,6 +24,7 @@ const en = {
   'common.cancel': 'Cancel',
   'common.done': 'Done',
   'common.back': 'Back',
+  'common.comicMode': 'Comic mode',
   'common.moreActions': 'More actions',
 
   // Tab bar
@@ -84,7 +85,6 @@ const en = {
   'moveTo.failed': 'The move did not go through. Nothing was moved.',
   'photo.setCover': 'Set as folder cover',
   'photo.moveTo': 'Move to folder',
-  'photo.comicMode': 'Comic mode',
   'photo.coverSet': 'Folder cover updated',
   'photo.coverFailed': 'Could not set the cover',
   'folder.selectedCount': '{count} selected',
@@ -268,6 +268,7 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'common.cancel': '取消',
   'common.done': '完成',
   'common.back': '返回',
+  'common.comicMode': '漫画模式',
   'common.moreActions': '更多操作',
 
   'tab.library': '资源库',
@@ -322,7 +323,6 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'moveTo.failed': '移动没有成功,什么都没动。',
   'photo.setCover': '设为文件夹封面',
   'photo.moveTo': '移动到文件夹',
-  'photo.comicMode': '漫画模式',
   'photo.coverSet': '封面已更新',
   'photo.coverFailed': '设置封面失败',
   'folder.selectedCount': '已选 {count} 项',

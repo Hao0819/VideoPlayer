@@ -256,7 +256,7 @@ export function PhotoScreen({ route, navigation }: Props) {
     menuActions.push({ label: t('photo.moveTo'), onPress: onMove });
   }
   menuActions.push({
-    label: t('photo.comicMode'),
+    label: t('common.comicMode'),
     selected: comic,
     onPress: () => {
       const next = !comic;

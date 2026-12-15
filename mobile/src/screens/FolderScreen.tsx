@@ -19,6 +19,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ActionSheet, type SheetAction } from '../components/ActionSheet';
 import { ThumbnailGrid } from '../components/ThumbnailGrid';
 import { useI18n } from '../i18n/I18nProvider';
+import { isComicOn, setComicOn } from '../services/playbackPrefs';
 import {
   deleteFolder,
   renameFolder,
@@ -81,6 +82,45 @@ export function FolderScreen({ route, navigation }: Props) {
   const [selecting, setSelecting] = useState(false);
 
   const [menuOpen, setMenuOpen] = useState(false);
+
+  /**
+   * Whether photos in here are read as pages.
+   *
+   * The same stored setting the photo screen reads, so turning it on from
+   * the header and turning it off from inside a photo are the same switch
+   * rather than two that can disagree.
+   */
+  const [comic, setComic] = useState(false);
+
+  // Read on every visit, not just the first. The same setting can be turned
+  // off from inside a photo, and the header has to say what is actually true
+  // when the user comes back out.
+  useFocusEffect(
+    useCallback(() => {
+      let live = true;
+      isComicOn()
+        .then(on => {
+          if (live) setComic(on);
+        })
+        .catch(() => {
+          // Left as it was; off is the default.
+        });
+      return () => {
+        live = false;
+      };
+    }, []),
+  );
+
+  // Computed from the current value rather than inside the updater: React may
+  // call an updater more than once for one update, and writing the setting
+  // from in there would store whatever the second call happened to see.
+  const toggleComic = useCallback(() => {
+    const next = !comic;
+    setComic(next);
+    setComicOn(next).catch(() => {
+      // On for this sitting either way; only remembering it failed.
+    });
+  }, [comic]);
   const [confirmFolderDelete, setConfirmFolderDelete] = useState(false);
   const [confirmItemDelete, setConfirmItemDelete] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -301,13 +341,29 @@ export function FolderScreen({ route, navigation }: Props) {
           )
         : !picking
           ? () => (
-              <Pressable
-                onPress={() => setMenuOpen(true)}
-                style={styles.headerButton}
-                accessibilityRole="button"
-                accessibilityLabel={t('common.moreActions')}>
-                <Text style={styles.icon}>⋯</Text>
-              </Pressable>
+              <View style={styles.headerRight}>
+                {/*
+                  Comic mode is set here rather than only inside a photo: it
+                  is how this folder is going to be read, which is known
+                  before opening anything in it.
+                */}
+                <Pressable
+                  onPress={toggleComic}
+                  style={styles.headerButton}
+                  accessibilityRole="switch"
+                  accessibilityState={{ checked: comic }}
+                  accessibilityLabel={t('common.comicMode')}>
+                  <Text style={[styles.icon, comic && styles.iconOn]}>▤</Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => setMenuOpen(true)}
+                  style={styles.headerButton}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('common.moreActions')}>
+                  <Text style={styles.icon}>⋯</Text>
+                </Pressable>
+              </View>
             )
           : undefined,
     });
@@ -322,6 +378,8 @@ export function FolderScreen({ route, navigation }: Props) {
     endSelecting,
     cancelCover,
     toggleAll,
+    comic,
+    toggleComic,
     t,
   ]);
 
@@ -647,10 +705,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   icon: {
     color: colors.textPrimary,
     fontSize: 30,
     lineHeight: 34,
+  },
+  /** On, so the mode can be read off the header without opening anything. */
+  iconOn: {
+    color: colors.accent,
   },
   cancel: {
     color: colors.accent,
