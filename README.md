@@ -105,8 +105,15 @@ npm.cmd start
 
 ```powershell
 cd mobile\android
-.\gradlew assembleRelease
+.\gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
 ```
+
+`arm64-v8a` is what every phone made in the last several years runs, and it
+makes the APK smaller. It is also needed on Windows: the native build of the
+release variant creates file paths longer than the 260 characters the
+compiler's `ninja` tool accepts, and the 32-bit ARM build fails on that when
+the project sits at a path like `D:\junha\VideoPlayer`. A shorter project
+path (for example `D:\vp`) would also avoid it, without limiting the ABIs.
 
 The APK is written to:
 

@@ -97,8 +97,14 @@ npm.cmd start
 
 ```powershell
 cd mobile\android
-.\gradlew assembleRelease
+.\gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
 ```
+
+`arm64-v8a` 是近几年所有手机用的架构,加上它还能让 APK 更小。在 Windows 上这个参数
+也是必需的:release 版的原生构建会生成超过 260 个字符的文件路径,而编译器用的
+`ninja` 工具不接受这样的路径。项目放在 `D:\junha\VideoPlayer` 这样的位置时,
+32 位 ARM 的构建会因此失败。把项目放到更短的路径(比如 `D:\vp`)也能避免,
+而且不用限制架构。
 
 APK 会生成在:
 
