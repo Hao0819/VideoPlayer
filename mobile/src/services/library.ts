@@ -1,7 +1,25 @@
+import {
+  countByType,
+  countUncategorised,
+  listFolderSummaries,
+  listRecent,
+  type Asset,
+  type FolderSummary,
+  type MediaFilter,
+} from '../db';
 import type { MediaItem } from './mediaLibrary';
 
-/** The filter on the library home screen */
-export type MediaFilter = 'all' | 'video' | 'photo';
+export type { MediaFilter };
+
+/**
+ * The id the Uncategorised row carries on screen.
+ *
+ * Uncategorised is stored as `folder_id IS NULL`, not as a row, so it has no
+ * real id (schema.ts explains why). This sentinel lets it travel through the
+ * same list and the same navigation params as a real folder; the folder screen
+ * reads it back as "no folder".
+ */
+export const UNCATEGORISED_ID = '__uncategorised__';
 
 export type Folder = {
   id: string;
@@ -20,29 +38,87 @@ export type LibrarySnapshot = {
   photoCount: number;
 };
 
-const EMPTY: LibrarySnapshot = {
-  folders: [],
-  recent: [],
-  videoCount: 0,
-  photoCount: 0,
-};
+/**
+ * A path in private storage, as something an <Image> or the player can load.
+ *
+ * Stored as a plain filesystem path rather than a uri, because that is what
+ * the copy step produces and what a later integrity check would stat. The
+ * file:// prefix is a presentation detail, so it is added here.
+ */
+function toFileUri(path: string): string {
+  return path.startsWith('file://') ? path : `file://${path}`;
+}
+
+/**
+ * Present a stored asset as something the thumbnail grid can draw.
+ *
+ * MediaItem was written for gallery items, and an imported asset is not one:
+ * it has a private path instead of a content:// uri, and its pixel size was
+ * never recorded. They overlap on everything the grid actually reads, so the
+ * mapping is this shallow -- but the two should become separate types once the
+ * import flow starts filling in dimensions.
+ */
+function toMediaItem(asset: Asset): MediaItem {
+  return {
+    uri: toFileUri(asset.privatePath),
+    type: asset.type,
+    filename: asset.fileName,
+    width: 0,
+    height: 0,
+    size: asset.size,
+    durationMs: asset.durationMs,
+    createdAt: asset.importedAt,
+  };
+}
+
+function toFolder(summary: FolderSummary): Folder {
+  return {
+    id: summary.id,
+    name: summary.name,
+    itemCount: summary.itemCount,
+    locked: summary.isPrivate,
+    coverUris: summary.coverPaths.map(toFileUri),
+  };
+}
 
 /**
  * Read the library.
  *
- * Always empty for now. The app owns no storage layer yet and the import flow
- * (MVP item 7) is not built, so the library really does hold nothing. The
- * empty states on screen are the true state, not placeholder data.
+ * Four queries, and the filter goes into every one of them rather than being
+ * applied to the results: that is the whole reason the records are in SQLite
+ * instead of a JSON file.
  *
- * This is the seam the storage layer slots into. Folders, recents and the
- * counts all come out of this one function, so swapping in a real query will
- * not change anything above it.
- *
- * filter is unused so far but stays in the signature: filtering belongs in
- * the query, not in a pass over everything already read into memory.
+ * They run together. None depends on another, and serialising them would make
+ * the screen wait for the sum of four round trips rather than the slowest one.
  */
 export async function loadLibrary(
-  _filter: MediaFilter,
+  filter: MediaFilter,
 ): Promise<LibrarySnapshot> {
-  return EMPTY;
+  const [summaries, recent, counts, uncategorised] = await Promise.all([
+    listFolderSummaries(filter),
+    listRecent(20),
+    countByType(),
+    countUncategorised(filter),
+  ]);
+
+  const folders = summaries.map(toFolder);
+
+  // Uncategorised appears only when it holds something. An empty row for a
+  // folder the user never made would just be noise.
+  if (uncategorised > 0) {
+    folders.push({
+      id: UNCATEGORISED_ID,
+      name: '',
+      itemCount: uncategorised,
+      locked: false,
+      coverUris: [],
+    });
+  }
+
+  return {
+    folders,
+    recent: recent.map(toMediaItem),
+    videoCount: counts.videoCount,
+    photoCount: counts.photoCount,
+  };
 }

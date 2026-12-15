@@ -40,7 +40,11 @@ const en = {
   'library.foldersSection': 'Folders',
   'library.newFolderAction': 'New',
   'library.folderCount': '{count} items',
+  'library.uncategorised': 'Uncategorised',
   'library.lockedFolder': 'Private folder',
+  'library.errorTitle': 'Could not read the library',
+  'library.errorBody':
+    'The database would not open. Nothing has been lost: the records live in the app\'s own storage and the files are untouched.',
   'library.noFolders': 'No folders yet',
   'library.noFoldersBody':
     'Create one, or bring photos and videos in from the Import tab. Everything stays on this device.',
@@ -201,7 +205,11 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'library.foldersSection': '文件夹',
   'library.newFolderAction': '新建',
   'library.folderCount': '{count} 项',
+  'library.uncategorised': '未分类',
   'library.lockedFolder': '私密文件夹',
+  'library.errorTitle': '读不到资源库',
+  'library.errorBody':
+    '数据库没能打开。内容没有丢失:记录存在 App 私有目录里,文件也原封不动。',
   'library.noFolders': '还没有文件夹',
   'library.noFoldersBody':
     '新建一个,或者从「导入」页把照片和视频搬进来。所有内容都留在这台设备上。',

@@ -1,0 +1,28 @@
+/**
+ * The storage layer. Folder and Asset, as the plan document's data model
+ * defines them, kept in SQLite inside the app's own storage.
+ *
+ * Everything above this folder works in the app's own types; the snake_case
+ * columns and 0/1 booleans do not leave it.
+ */
+export { getDatabase, closeDatabase, newId, SCHEMA_VERSION } from './database';
+
+export {
+  insertAsset,
+  moveAssets,
+  listAssets,
+  listRecent,
+  countByType,
+} from './assets';
+
+export {
+  createFolder,
+  renameFolder,
+  setFolderCover,
+  deleteFolder,
+  listFolders,
+  listFolderSummaries,
+  countUncategorised,
+} from './folders';
+
+export type { Folder, Asset, FolderSummary, MediaFilter } from './types';

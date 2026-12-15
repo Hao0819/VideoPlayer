@@ -12,10 +12,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { FilterChips, type FilterOption } from '../components/FilterChips';
 import { FolderCard } from '../components/FolderCard';
+import { NoticeCard } from '../components/NoticeCard';
 import { useI18n } from '../i18n/I18nProvider';
 import type { RootStackParamList } from '../navigation/types';
 import {
   loadLibrary,
+  UNCATEGORISED_ID,
   type Folder,
   type LibrarySnapshot,
   type MediaFilter,
@@ -39,6 +41,13 @@ export function LibraryScreen() {
 
   const [filter, setFilter] = useState<MediaFilter>('all');
   const [snapshot, setSnapshot] = useState<LibrarySnapshot>(EMPTY_SNAPSHOT);
+  /**
+   * Whether the read itself failed, which is not the same as the library being
+   * empty. Before the storage layer existed these were one state, because
+   * loadLibrary could only ever return nothing; now a database that will not
+   * open would otherwise be reported to the user as "no folders yet".
+   */
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -46,11 +55,13 @@ export function LibraryScreen() {
       .then(next => {
         if (!cancelled) {
           setSnapshot(next);
+          setFailed(false);
         }
       })
       .catch(() => {
         if (!cancelled) {
           setSnapshot(EMPTY_SNAPSHOT);
+          setFailed(true);
         }
       });
     return () => {
@@ -67,21 +78,31 @@ export function LibraryScreen() {
     [t],
   );
 
+  /**
+   * Uncategorised has no stored name: it is the absence of a folder, so the
+   * label is the interface's to supply, not the storage layer's.
+   */
+  const folderName = useCallback(
+    (folder: Folder) =>
+      folder.id === UNCATEGORISED_ID ? t('library.uncategorised') : folder.name,
+    [t],
+  );
+
   const openFolder = useCallback(
     (folder: Folder) => {
       if (folder.locked) {
         navigation.navigate('Unlock', {
           folderId: folder.id,
-          name: folder.name,
+          name: folderName(folder),
         });
       } else {
         navigation.navigate('Folder', {
           folderId: folder.id,
-          name: folder.name,
+          name: folderName(folder),
         });
       }
     },
-    [navigation],
+    [navigation, folderName],
   );
 
   const header = (
@@ -163,10 +184,18 @@ export function LibraryScreen() {
       ListHeaderComponent={header}
       ListFooterComponent={footer}
       ListEmptyComponent={
-        <View style={styles.emptyCard}>
-          <Text style={styles.emptyTitle}>{t('library.noFolders')}</Text>
-          <Text style={styles.muted}>{t('library.noFoldersBody')}</Text>
-        </View>
+        failed ? (
+          <NoticeCard
+            tone="warning"
+            title={t('library.errorTitle')}
+            body={t('library.errorBody')}
+          />
+        ) : (
+          <View style={styles.emptyCard}>
+            <Text style={styles.emptyTitle}>{t('library.noFolders')}</Text>
+            <Text style={styles.muted}>{t('library.noFoldersBody')}</Text>
+          </View>
+        )
       }
       columnWrapperStyle={styles.folderRow}
       contentContainerStyle={[
@@ -176,7 +205,7 @@ export function LibraryScreen() {
       showsVerticalScrollIndicator={false}
       renderItem={({ item }) => (
         <FolderCard
-          folder={item}
+          folder={{ ...item, name: folderName(item) }}
           countLabel={t('library.folderCount', { count: String(item.itemCount) })}
           lockedLabel={t('library.lockedFolder')}
           onPress={() => openFolder(item)}
