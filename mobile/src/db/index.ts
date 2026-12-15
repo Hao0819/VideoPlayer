@@ -13,6 +13,7 @@ export {
   getAssets,
   deleteAssets,
   listAssets,
+  searchAssets,
   setAssetThumb,
   setAssetDuration,
   listRecent,

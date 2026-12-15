@@ -5,6 +5,7 @@ import {
   listAssets,
   listFolderSummaries,
   listRecent,
+  searchAssets,
   type Asset,
   type FolderSummary,
   type MediaFilter,
@@ -78,6 +79,7 @@ function toMediaItem(asset: Asset): MediaItem {
     height: 0,
     size: asset.size,
     durationMs: asset.durationMs,
+    folderId: asset.folderId,
     createdAt: asset.importedAt,
   };
 }
@@ -161,6 +163,22 @@ export async function fillThumbnails(folderId: string): Promise<boolean> {
   const key = folderId === UNCATEGORISED_ID ? null : folderId;
   const assets = await listAssets({ folderId: key, limit: 200 });
   return (await ensureVideoFacts(assets)) > 0;
+}
+
+/**
+ * Library items whose file name contains the term.
+ *
+ * Nothing in a locked folder comes back; the query excludes them. An empty or
+ * blank term returns nothing rather than everything, so clearing the field
+ * empties the results instead of dumping the whole library into them.
+ */
+export async function searchLibrary(
+  term: string,
+): Promise<readonly MediaItem[]> {
+  const trimmed = term.trim();
+  if (trimmed.length === 0) return [];
+  const assets = await searchAssets(trimmed);
+  return assets.map(toMediaItem);
 }
 
 export async function loadFolderContents(folderId: string): Promise<{

@@ -106,7 +106,7 @@ export type ImportOutcome = {
    * Set when deletion did not happen even though it was asked for. Declining
    * the system dialog lands here; it is not an import failure.
    */
-  deleteNote?: 'declined' | 'unsupported' | 'not-requested';
+  deleteNote?: 'declined' | 'unsupported' | 'not-requested' | 'cancelled';
 };
 
 function fileNameFor(item: MediaItem): string {
@@ -265,6 +265,21 @@ export async function importMedia(options: {
       cancelled,
       originalsDeleted: false,
       deleteNote: imported === 0 ? 'not-requested' : 'unsupported',
+    };
+  }
+
+  // Nothing is asked of the user once they have stopped the run. Leaving the
+  // screen counts as stopping it, and the delete request is a system dialog:
+  // it would otherwise appear over whatever screen they moved to, about files
+  // they had just walked away from. The copies that are already in stand.
+  if (cancelled) {
+    emit(-1, 'finished');
+    return {
+      imported,
+      failed,
+      cancelled,
+      originalsDeleted: false,
+      deleteNote: 'cancelled',
     };
   }
 

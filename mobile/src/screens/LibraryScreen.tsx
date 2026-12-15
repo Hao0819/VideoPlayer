@@ -1,10 +1,11 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
   Image,
   Pressable,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -17,6 +18,7 @@ import { useI18n } from '../i18n/I18nProvider';
 import type { RootStackParamList } from '../navigation/types';
 import {
   loadLibrary,
+  searchLibrary,
   UNCATEGORISED_ID,
   type Folder,
   type LibrarySnapshot,
@@ -101,6 +103,67 @@ export function LibraryScreen() {
    * Uncategorised has no stored name: it is the absence of a folder, so the
    * label is the interface's to supply, not the storage layer's.
    */
+  const [searching, setSearching] = useState(false);
+  const [term, setTerm] = useState('');
+  const [results, setResults] = useState<readonly MediaItem[]>([]);
+
+  /**
+   * Run the search a moment after typing stops.
+   *
+   * Each keystroke would otherwise start a query, and the answers can come
+   * back out of order -- a slower one for "ab" landing after the one for
+   * "abc" and replacing it. The timer collapses a burst of typing into one
+   * query, and the cancelled flag drops the answer to a query whose term is
+   * no longer what is in the field.
+   */
+  useEffect(() => {
+    if (!searching) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      searchLibrary(term)
+        .then(found => {
+          if (!cancelled) setResults(found);
+        })
+        .catch(() => {
+          if (!cancelled) setResults([]);
+        });
+    }, 200);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [term, searching]);
+
+  /**
+   * Open an item found outside a folder.
+   *
+   * Both screens want the folder it lives in, so they can page through its
+   * neighbours. An item in no folder uses the Uncategorised id, which is what
+   * every other screen treats as that bucket.
+   */
+  const openItem = useCallback(
+    (item: MediaItem) => {
+      const folderId = item.folderId ?? UNCATEGORISED_ID;
+      if (item.type === 'video') {
+        navigation.navigate('Player', {
+          uri: item.uri,
+          assetId: item.assetId,
+          folderId,
+          title: item.filename,
+        });
+      } else if (item.assetId !== undefined) {
+        navigation.navigate('Photo', { assetId: item.assetId, folderId });
+      }
+    },
+    [navigation],
+  );
+
+  const closeSearch = useCallback(() => {
+    setSearching(false);
+    setTerm('');
+    setResults([]);
+  }, []);
+
   const folderName = useCallback(
     (folder: Folder) =>
       folder.id === UNCATEGORISED_ID ? t('library.uncategorised') : folder.name,
@@ -189,13 +252,36 @@ export function LibraryScreen() {
         </View>
 
         <Pressable
+          onPress={searching ? closeSearch : () => setSearching(true)}
           accessibilityRole="button"
-          accessibilityLabel={t('library.search')}
+          accessibilityLabel={
+            searching ? t('library.searchClose') : t('library.search')
+          }
           style={({ pressed }) => [styles.searchButton, pressed && styles.pressed]}>
-          <View style={styles.searchGlass} />
-          <View style={styles.searchHandle} />
+          {searching ? (
+            <Text style={styles.searchClose}>{'\u00d7'}</Text>
+          ) : (
+            <>
+              <View style={styles.searchGlass} />
+              <View style={styles.searchHandle} />
+            </>
+          )}
         </Pressable>
       </View>
+
+      {searching ? (
+        <TextInput
+          value={term}
+          onChangeText={setTerm}
+          placeholder={t('library.searchPlaceholder')}
+          placeholderTextColor={colors.textSecondary}
+          style={styles.searchField}
+          autoFocus
+          autoCorrect={false}
+          autoCapitalize="none"
+          returnKeyType="search"
+        />
+      ) : null}
 
       {lockNotice !== null ? (
         <NoticeCard
@@ -234,7 +320,55 @@ export function LibraryScreen() {
     </View>
   );
 
-  const footer = (
+  /**
+   * One tile, for the recent row and for search results alike.
+   *
+   * A video is not its own picture -- an Image cannot read a frame out of an
+   * mp4 -- so the thumbnail is used wherever there is one. Using the file
+   * itself is why videos in this row were blank.
+   */
+  const renderTile = useCallback(
+    (item: MediaItem) => (
+      <Pressable
+        key={item.uri}
+        onPress={() => openItem(item)}
+        accessibilityRole="button"
+        accessibilityLabel={item.filename}
+        style={({ pressed }) => [styles.recentItem, pressed && styles.pressed]}>
+        <Image
+          source={{ uri: item.thumbUri ?? item.uri }}
+          style={styles.recentImage}
+          resizeMode="cover"
+        />
+        {item.type === 'video' && item.durationMs !== undefined ? (
+          <View style={styles.recentBadge}>
+            <Text style={styles.recentBadgeText}>
+              {formatDuration(item.durationMs)}
+            </Text>
+          </View>
+        ) : null}
+      </Pressable>
+    ),
+    [openItem],
+  );
+
+  // Results are laid out by hand rather than in a list of their own: a
+  // vertical list inside this vertical list would take the scrolling away
+  // from it, and there are at most sixty of them.
+  const footer = searching ? (
+    <View style={styles.recentSection}>
+      <Text style={styles.sectionTitle}>{t('library.resultsSection')}</Text>
+      {results.length > 0 ? (
+        <View style={styles.resultsWrap}>{results.map(renderTile)}</View>
+      ) : (
+        <Text style={styles.muted}>
+          {term.trim().length === 0
+            ? t('library.searchPlaceholder')
+            : t('library.noResults')}
+        </Text>
+      )}
+    </View>
+  ) : (
     <View style={styles.recentSection}>
       <Text style={styles.sectionTitle}>{t('library.recentSection')}</Text>
       {snapshot.recent.length > 0 ? (
@@ -244,22 +378,7 @@ export function LibraryScreen() {
           keyExtractor={item => item.uri}
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.recentRow}
-          renderItem={({ item }) => (
-            <View style={styles.recentItem}>
-              <Image
-                source={{ uri: item.uri }}
-                style={styles.recentImage}
-                resizeMode="cover"
-              />
-              {item.type === 'video' && item.durationMs !== undefined ? (
-                <View style={styles.recentBadge}>
-                  <Text style={styles.recentBadgeText}>
-                    {formatDuration(item.durationMs)}
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-          )}
+          renderItem={({ item }) => renderTile(item)}
         />
       ) : (
         <Text style={styles.muted}>{t('library.noRecent')}</Text>
@@ -267,9 +386,19 @@ export function LibraryScreen() {
     </View>
   );
 
+  // While searching, the grid narrows to folders whose name matches too, so
+  // one field answers both "where is that file" and "where is that folder".
+  const needle = term.trim().toLowerCase();
+  const visibleFolders =
+    searching && needle.length > 0
+      ? snapshot.folders.filter(folder =>
+          folderName(folder).toLowerCase().includes(needle),
+        )
+      : snapshot.folders;
+
   return (
     <FlatList
-      data={snapshot.folders as Folder[]}
+      data={visibleFolders as Folder[]}
       keyExtractor={folder => folder.id}
       numColumns={2}
       ListHeaderComponent={header}
@@ -414,6 +543,25 @@ const styles = StyleSheet.create({
   },
   recentRow: {
     gap: 10,
+  },
+  resultsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  searchField: {
+    marginTop: spacing.md,
+    paddingHorizontal: spacing.md,
+    height: MIN_TOUCH,
+    borderRadius: radius.button,
+    backgroundColor: colors.card,
+    color: colors.textPrimary,
+    fontSize: fontSize.body,
+  },
+  searchClose: {
+    color: colors.textPrimary,
+    fontSize: 24,
+    lineHeight: 26,
   },
   recentItem: {
     width: 108,

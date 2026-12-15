@@ -53,6 +53,10 @@ const en = {
   'library.noFoldersBody':
     'Create one, or bring photos and videos in from the Import tab. Everything stays on this device.',
   'library.recentSection': 'Recently added',
+  'library.searchPlaceholder': 'Search by file name',
+  'library.searchClose': 'Close search',
+  'library.resultsSection': 'Results',
+  'library.noResults': 'Nothing matches that name.',
   'library.noRecent': 'Nothing imported yet.',
 
   // 2 New folder
@@ -288,6 +292,10 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'library.noFoldersBody':
     '新建一个,或者从「导入」页把照片和视频搬进来。所有内容都留在这台设备上。',
   'library.recentSection': '最近添加',
+  'library.searchPlaceholder': '按文件名搜索',
+  'library.searchClose': '关闭搜索',
+  'library.resultsSection': '搜索结果',
+  'library.noResults': '没有匹配这个名字的文件。',
   'library.noRecent': '还没有导入任何内容。',
 
   'newFolder.title': '新建文件夹',

@@ -166,6 +166,13 @@ export function ImportingScreen({ route, navigation }: Props) {
 
     return () => {
       mounted = false;
+
+      // Leaving the screen stops the run after the file in flight. Without
+      // this it carried on with nobody watching and then asked to delete the
+      // originals, which is a system dialog -- so it appeared over whatever
+      // screen the user had moved to, about an import they had walked away
+      // from. What was already copied and recorded stays.
+      stopRequested.current = true;
     };
     // Intentionally runs once. The params are fixed for this screen, and a
     // re-run would import everything a second time.

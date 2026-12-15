@@ -179,6 +179,31 @@ const NOT_PRIVATE = `(folder_id IS NULL
       OR folder_id NOT IN (SELECT id FROM folders WHERE is_private = 1))`;
 
 /** The newest imports outside private folders, for "Recently added". */
+/**
+ * Assets whose file name contains the term.
+ *
+ * Private folders are excluded by the same clause the library counts use, so
+ * searching is not a way around a folder lock.
+ *
+ * The term is escaped before it goes into LIKE: a name with a % or a _ in it
+ * should match itself, not stand for anything.
+ */
+export async function searchAssets(
+  term: string,
+  limit = 60,
+): Promise<readonly Asset[]> {
+  const db = await getDatabase();
+  const escaped = term.replace(/[\\%_]/g, match => `\\${match}`);
+  const result = await db.execute(
+    `SELECT * FROM assets
+      WHERE file_name LIKE ? ESCAPE '\\' AND ${NOT_PRIVATE}
+      ORDER BY imported_at DESC
+      LIMIT ?`,
+    [`%${escaped}%`, limit],
+  );
+  return result.rows.map(toAsset);
+}
+
 export async function listRecent(limit = 20): Promise<readonly Asset[]> {
   const db = await getDatabase();
   const result = await db.execute(

@@ -47,12 +47,18 @@ export type MediaItem = {
   /**
    * Video duration in milliseconds.
    *
-   * Always undefined for now: reading it sends camera-roll through
-   * MediaMetadataRetriever, and that path crashes (see the comment in
-   * loadMedia). The duration badge is already written and will light up once
-   * we query the MediaStore DURATION column ourselves.
+   * Undefined for a gallery item: reading it there sends camera-roll through
+   * MediaMetadataRetriever, and that path crashes, so it is left out of the
+   * include list. A library item has it, read by our own native code from our
+   * own copy, which is what lights the duration badge.
    */
   durationMs?: number;
+  /**
+   * Which folder a library item sits in, so a screen that found it outside a
+   * folder -- the recent row, a search result -- can still open it in place.
+   * Undefined for a gallery item, and for one in no folder.
+   */
+  folderId?: string;
   /** When it was taken or added, as a millisecond timestamp */
   createdAt?: number;
 };

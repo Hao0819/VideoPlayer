@@ -4,23 +4,33 @@ Written 2026-12-15, after the eight MVP items were finished. Each entry says
 what the state actually is, not what it ought to be, and whether it needs a
 native rebuild or only a JS reload.
 
-## Small, JS only
+## Done on 2026-12-15, all without a rebuild
 
 ### Library search
-The magnifying glass in the library header is drawn and has an accessibility
-label, but its `Pressable` has no `onPress`. Nothing happens when it is
-tapped. Searching by file name over `assets` is a `LIKE` query; the screen
-needs a text field and a filtered list.
+The magnifying glass opens a field. Names are matched with `LIKE` over
+`assets`, escaped so a name containing a % or a _ matches itself, and the
+query excludes private folders by the same clause the counts use -- searching
+is not a way around a folder lock. Typing is collapsed into one query 200ms
+after it stops, and an answer whose term is no longer in the field is
+dropped, since a slower query for "ab" could otherwise land after the one for
+"abc" and replace it. The folder grid narrows to matching names at the same
+time, so one field answers both "where is that file" and "where is that
+folder".
 
-### "Recently added" is not tappable
-Each tile in that row is a plain `View`. Tapping one should open the player
-or the photo viewer, as the grid does.
+### "Recently added" is tappable
+Each tile opens the player or the photo viewer in the folder the item lives
+in, so paging through its neighbours still works. Items in no folder use the
+Uncategorised id, as every other screen does.
+
+Those tiles also drew the file itself, which for a video is an mp4 an
+`Image` cannot read -- every video in that row was a blank square. They use
+the thumbnail where there is one now.
 
 ### Backing out of an import
-Leaving the importing screen part way through lets the run finish with
-nothing on screen, and the system delete dialog then appears over whatever
-screen the user moved to. It should either be cancelled on the way out or
-held until the screen is back.
+Leaving the screen stops the run after the file in flight, and a stopped run
+no longer asks to delete the originals. That request is a system dialog, so
+it used to appear over whatever screen the user had moved to, about an import
+they had walked away from. What was already copied and recorded stays.
 
 ## Larger
 
