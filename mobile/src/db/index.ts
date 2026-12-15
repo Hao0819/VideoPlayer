@@ -14,6 +14,7 @@ export {
   deleteAssets,
   listAssets,
   setAssetThumb,
+  setAssetDuration,
   listRecent,
   countByType,
   countByTypeInFolder,

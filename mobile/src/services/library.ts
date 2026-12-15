@@ -10,7 +10,7 @@ import {
   type MediaFilter,
 } from '../db';
 import type { MediaItem } from './mediaLibrary';
-import { ensureThumbnails } from './videoThumbnails';
+import { ensureVideoFacts } from './videoThumbnails';
 
 export type { MediaFilter };
 
@@ -153,14 +153,14 @@ export async function loadLibrary(
  * empty state for a second first, which read as an empty folder rather than
  * a slow one.
  *
- * Resolves true when something was made, which is the caller's cue to read
- * the folder again.
+ * Resolves true when anything changed, which is the caller's cue to read the
+ * folder again. A length filled in counts: the tile has a badge now that it
+ * did not have a moment ago.
  */
 export async function fillThumbnails(folderId: string): Promise<boolean> {
   const key = folderId === UNCATEGORISED_ID ? null : folderId;
   const assets = await listAssets({ folderId: key, limit: 200 });
-  const made = await ensureThumbnails(assets);
-  return made.size > 0;
+  return (await ensureVideoFacts(assets)) > 0;
 }
 
 export async function loadFolderContents(folderId: string): Promise<{

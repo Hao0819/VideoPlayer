@@ -3,6 +3,7 @@ package com.junha.mediaplayer
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.os.Build
+import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
@@ -25,6 +26,52 @@ class VideoThumbnailModule(context: ReactApplicationContext) :
     ReactContextBaseJavaModule(context) {
 
   override fun getName(): String = NAME
+
+  /**
+   * How long the video is, in milliseconds, or null if it would not say.
+   *
+   * Only ever called on a retriever whose setDataSource already returned.
+   * Asking one that never opened throws IllegalStateException -- that is
+   * the bug in the gallery library's own duration support, which calls
+   * extractMetadata after a failed setDataSource and takes the process down
+   * with it. Our thumbnails exist because of it; this must not repeat it.
+   */
+  private fun readDuration(retriever: MediaMetadataRetriever): Long? =
+      try {
+        retriever
+            .extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+            ?.toLongOrNull()
+            ?.takeIf { it > 0 }
+      } catch (e: Exception) {
+        null
+      }
+
+  /**
+   * The length of a video that already has a thumbnail, so an import from
+   * before this existed can be filled in without decoding a frame again.
+   */
+  @ReactMethod
+  fun duration(sourcePath: String, promise: Promise) {
+    val retriever = MediaMetadataRetriever()
+    try {
+      // If this throws, nothing else touches the retriever.
+      retriever.setDataSource(sourcePath)
+      val ms = readDuration(retriever)
+      if (ms == null) {
+        promise.reject(ERR_FAILED, "No duration in $sourcePath")
+      } else {
+        promise.resolve(ms.toDouble())
+      }
+    } catch (e: Exception) {
+      promise.reject(ERR_FAILED, e.message, e)
+    } finally {
+      try {
+        retriever.release()
+      } catch (e: Exception) {
+        // As in create: some vendor builds throw here.
+      }
+    }
+  }
 
   @ReactMethod
   fun create(sourcePath: String, destPath: String, maxSize: Int, promise: Promise) {
@@ -69,7 +116,13 @@ class VideoThumbnailModule(context: ReactApplicationContext) :
         frame.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
       }
       frame.recycle()
-      promise.resolve(destPath)
+
+      // The duration comes off the retriever that is already open, so a
+      // video that gets a thumbnail gets its length in the same pass.
+      val facts = Arguments.createMap()
+      facts.putString("path", destPath)
+      readDuration(retriever)?.let { facts.putDouble("durationMs", it.toDouble()) }
+      promise.resolve(facts)
     } catch (e: Exception) {
       promise.reject(ERR_FAILED, e.message, e)
     } finally {

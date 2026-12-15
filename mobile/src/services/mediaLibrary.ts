@@ -152,10 +152,19 @@ export async function loadMedia(options?: {
   };
 }
 
-/** Format a duration as m:ss for the thumbnail badge */
+/**
+ * A duration for the thumbnail badge: m:ss, or h:mm:ss past an hour.
+ *
+ * Minutes alone would print a two and a half hour film as 149:34, which is
+ * a number to work out rather than read.
+ */
 export function formatDuration(durationMs: number): string {
   const total = Math.round(durationMs / 1000);
-  const minutes = Math.floor(total / 60);
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
   const seconds = total % 60;
-  return `${minutes}:${String(seconds).padStart(2, '0')}`;
+  const ss = String(seconds).padStart(2, '0');
+  return hours > 0
+    ? `${hours}:${String(minutes).padStart(2, '0')}:${ss}`
+    : `${minutes}:${ss}`;
 }

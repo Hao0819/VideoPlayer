@@ -142,6 +142,18 @@ export async function listAssets(options: {
 }
 
 /** Record where a video's thumbnail was written. */
+/** Remember how long a video is, once something has read the file. */
+export async function setAssetDuration(
+  assetId: string,
+  durationMs: number,
+): Promise<void> {
+  const db = await getDatabase();
+  await db.execute('UPDATE assets SET duration_ms = ? WHERE id = ?', [
+    Math.round(durationMs),
+    assetId,
+  ]);
+}
+
 export async function setAssetThumb(
   assetId: string,
   thumbPath: string,
