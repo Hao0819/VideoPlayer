@@ -66,6 +66,42 @@ over the surface: dragging the progress bar, and the double tap that pauses.
 Hit testing should give the bar its own touches, since it is a sibling drawn
 on top rather than a descendant, but that is reasoning rather than a test.
 
+### Transport streams are moved into mp4 on sight
+Setting `CLOSEST_SYNC` changed nothing on this phone, and the reason was in
+the library rather than the code: of eleven videos, nine were MPEG-TS cut out
+with FFmpeg and the tenth was not a video at all. The format carries no index,
+so a player estimates a byte offset from the bitrate and scans the stream for
+a sync byte, and no seek mode avoids that. The same gap explains why no video
+in the library had a length: `MediaMetadataRetriever` cannot read one out of
+a container that does not store it.
+
+`RepackModule` moves the tracks into an mp4 with `MediaExtractor` and
+`MediaMuxer`. No decoder runs and no quality is lost -- the samples are
+copied across and the container around them is replaced, which costs one read
+and one write of the file. mp4 then has the sync-sample table that makes a
+seek a lookup and the duration the badge needs.
+
+Three bytes decide whether a file is one: a transport stream is 188-byte
+packets each opening with 0x47, so three of those at that spacing is the test,
+and anything else comes back untouched. `addTrack` aborting the whole rewrite
+is deliberate -- mp4 cannot hold AC3, and a file that seeks slowly beats one
+that has lost its sound. Samples are shifted so the first lands at zero, by
+one offset for every track, because a stream cut out of a broadcast rarely
+starts there and mp4 would keep the gap.
+
+The source is deleted by the caller, after the row has been pointed at the
+mp4, so a process killed in between leaves a row with a file rather than a row
+with nothing. Before that the native side checks the last timestamp written
+against the duration the extractor reported: a transport stream damaged
+partway through reads as a clean end of file, and without that check a
+rewrite that stopped early would take the only whole copy with it.
+
+Existing files are converted a file per folder read. `fillVideoGaps` returns
+as soon as one is done, because the rows it was given still name the file that
+has just been replaced; the caller reads again and the chain carries on until
+there is nothing left. Files that cannot be rewritten are remembered for the
+session, or one of them would sit at the front of a one-file queue forever.
+
 ### Dragging the progress bar answers at once
 Seeking felt one to three seconds behind: the sound arrived where the thumb
 was dropped and the picture followed later. Not the gesture layer, and not
@@ -139,6 +175,15 @@ Leaving the screen stops the run after the file in flight, and a stopped run
 no longer asks to delete the originals. That request is a system dialog, so
 it used to appear over whatever screen the user had moved to, about an import
 they had walked away from. What was already copied and recorded stays.
+
+## Known gaps
+
+### A share reports no size, so a bad copy cannot be caught
+An import from the gallery is checked against the size the gallery reported.
+A share reports none, so the check falls back to "the file exists and is not
+empty". A 3.4 GB file whose contents are a 1x1 PNG arrived this way and was
+recorded as a video; nothing in the import could have known. Worth a sanity
+check against what the file claims to be.
 
 ## Larger
 

@@ -31,7 +31,7 @@ import type { LockStatus } from '../services/biometric';
 import { deleteAssets, exportToGallery } from '../services/assetActions';
 import {
   UNCATEGORISED_ID,
-  fillThumbnails,
+  fillVideoGaps,
   loadFolderContents,
 } from '../services/library';
 import { applyOrder, isReversed, setReversed } from '../services/folderOrder';
@@ -193,7 +193,7 @@ export function FolderScreen({ route, navigation }: Props) {
           setLoading(false);
           // Any missing video thumbnails are made after the grid is up, and
           // the folder is read again only if something came of it.
-          return fillThumbnails(folderId).then(made => {
+          return fillVideoGaps(folderId).then(made => {
             if (!cancelled && made) return reload();
           });
         })

@@ -16,6 +16,7 @@ export {
   searchAssets,
   setAssetThumb,
   setAssetDuration,
+  setAssetFile,
   listRecent,
   countByType,
   countByTypeInFolder,

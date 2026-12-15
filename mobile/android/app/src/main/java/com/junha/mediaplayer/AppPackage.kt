@@ -16,6 +16,7 @@ class AppPackage : ReactPackage {
           VideoThumbnailModule(reactContext),
           BiometricModule(reactContext),
           MediaExportModule(reactContext),
+          RepackModule(reactContext),
           ZipModule(reactContext),
       )
 

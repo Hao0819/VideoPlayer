@@ -9,6 +9,7 @@ import {
 import { CameraRoll } from '@react-native-camera-roll/camera-roll';
 import { insertAsset, newId } from '../db';
 import type { MediaItem } from './mediaLibrary';
+import { repackImported } from './repackVideos';
 
 /** Where imported files live, under the app's own storage. */
 export const MEDIA_DIR = `${DocumentDirectoryPath}/media`;
@@ -217,14 +218,23 @@ export async function importMedia(options: {
         throw new Error(`size ${written.size} != ${item.size}`);
       }
 
+      // A transport stream is moved into an mp4 container here, before any
+      // row names it, so the row only ever has to describe one file. Nothing
+      // is lost: the samples are copied across, not re-encoded. Anything that
+      // is not a transport stream comes back exactly as it went in.
+      const stored =
+        item.type === 'video'
+          ? await repackImported(destination, written.size)
+          : { privatePath: destination, size: written.size };
+
       // Recorded only now. A row claims the file is there, so it is written
       // once that is known to be true.
       await insertAsset({
         type: item.type,
         fileName: report.fileName,
-        privatePath: destination,
-        size: written.size,
-        durationMs: item.durationMs,
+        privatePath: stored.privatePath,
+        size: stored.size,
+        durationMs: stored.durationMs ?? item.durationMs,
         folderId: targetFolderId ?? undefined,
         importedAt,
         position: i,
