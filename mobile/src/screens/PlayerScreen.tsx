@@ -1,8 +1,15 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   BackHandler,
   FlatList,
   Image,
+  PanResponder,
   Pressable,
   StatusBar,
   StyleSheet,
@@ -43,6 +50,9 @@ const RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const;
 
 /** How long the controls stay up after a tap, while playing. */
 const CONTROLS_TIMEOUT_MS = 3000;
+
+/** Keep a ratio inside the bar. */
+const clamp = (value: number) => Math.min(1, Math.max(0, value));
 
 /**
  * How close two taps must be to count as one double tap.
@@ -97,6 +107,12 @@ export function PlayerScreen({ route, navigation }: Props) {
   const [failed, setFailed] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
   const [trackWidth, setTrackWidth] = useState(0);
+
+  /**
+   * Where the finger is on the bar, 0 to 1, while it is down. Null the rest
+   * of the time, when the bar follows playback instead.
+   */
+  const [scrubbing, setScrubbing] = useState<number | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [portraitVideo, setPortraitVideo] = useState(false);
   const [siblings, setSiblings] = useState<readonly MediaItem[]>([]);
@@ -104,6 +120,18 @@ export function PlayerScreen({ route, navigation }: Props) {
   const [speedOpen, setSpeedOpen] = useState(false);
   const [speedAnchor, setSpeedAnchor] = useState<Anchor | null>(null);
   const [note, setNote] = useState<string | null>(null);
+
+  // PanResponder is built once and keeps the closure it was built with, so
+  // everything the gesture reads lives in a ref that follows the state.
+  const scrubbingRef = useRef<number | null>(null);
+  const durationRef = useRef(0);
+  const trackWidthRef = useRef(0);
+  /** Where on the bar the finger went down, which the drag is measured from. */
+  const grabbedAtRef = useRef<number | null>(null);
+
+  scrubbingRef.current = scrubbing;
+  durationRef.current = duration;
+  trackWidthRef.current = trackWidth;
 
   const { uri, assetId, title } = current;
 
@@ -158,12 +186,15 @@ export function PlayerScreen({ route, navigation }: Props) {
   // stay up: there is nothing to watch underneath them.
   useEffect(() => {
     if (!controlsVisible || paused || ended || failed || speedOpen) return;
+    // Controls that vanish under the finger mid-drag would take the bar with
+    // them.
+    if (scrubbing !== null) return;
     const timer = setTimeout(
       () => setControlsVisible(false),
       CONTROLS_TIMEOUT_MS,
     );
     return () => clearTimeout(timer);
-  }, [controlsVisible, paused, ended, failed, speedOpen]);
+  }, [controlsVisible, paused, ended, failed, speedOpen, scrubbing]);
 
   /**
    * Full screen turns the display to suit the video, the way a phone player
@@ -207,6 +238,9 @@ export function PlayerScreen({ route, navigation }: Props) {
   }, []);
 
   const onProgress = useCallback((data: OnProgressData) => {
+    // A drag owns the bar while it lasts. Letting playback write here too
+    // would drag the thumb back under the finger every quarter second.
+    if (scrubbingRef.current !== null) return;
     setPosition(data.currentTime);
   }, []);
 
@@ -284,22 +318,72 @@ export function PlayerScreen({ route, navigation }: Props) {
     setTrackWidth(e.nativeEvent.layout.width);
   }, []);
 
-  const onTrackPress = useCallback(
-    (e: { nativeEvent: { locationX: number } }) => {
-      if (duration <= 0 || trackWidth <= 0) return;
-      const ratio = Math.min(
-        1,
-        Math.max(0, e.nativeEvent.locationX / trackWidth),
-      );
-      const target = ratio * duration;
-      videoRef.current?.seek(target);
-      // Move the thumb now instead of waiting for the next onProgress, or the
-      // bar visibly springs back before it catches up.
-      setPosition(target);
-      setEnded(false);
-      setControlsVisible(true);
-    },
-    [duration, trackWidth],
+  /**
+   * Dragging the bar, and tapping it, which is the same gesture with no
+   * movement in it.
+   *
+   * PanResponder is built once and keeps the closure it was built with, so
+   * the width and duration it needs are read from refs rather than captured.
+   * Rebuilding it on every change would hand the gesture to a new responder
+   * mid-drag.
+   *
+   * The move is measured as a distance from where the finger went down
+   * rather than from its position on screen: locationX during a move is
+   * reported against whichever view is under the finger, which stops being
+   * this one as soon as the drag leaves the bar -- and dragging past the end
+   * of the bar is exactly what someone does when they want the end.
+   */
+  const seekTo = useCallback((ratio: number) => {
+    const total = durationRef.current;
+    if (total <= 0) return;
+    const target = Math.min(1, Math.max(0, ratio)) * total;
+    videoRef.current?.seek(target);
+    // Move the thumb now instead of waiting for the next onProgress, or the
+    // bar visibly springs back before it catches up.
+    setPosition(target);
+    setEnded(false);
+  }, []);
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: () => true,
+        onPanResponderTerminationRequest: () => false,
+
+        onPanResponderGrant: event => {
+          const width = trackWidthRef.current;
+          if (durationRef.current <= 0 || width <= 0) return;
+          const ratio = clamp(event.nativeEvent.locationX / width);
+          grabbedAtRef.current = ratio;
+          setControlsVisible(true);
+          setScrubbing(ratio);
+        },
+
+        onPanResponderMove: (_event, gesture) => {
+          const width = trackWidthRef.current;
+          if (width <= 0 || grabbedAtRef.current === null) return;
+          setScrubbing(clamp(grabbedAtRef.current + gesture.dx / width));
+        },
+
+        onPanResponderRelease: () => {
+          const ratio = scrubbingRef.current;
+          if (ratio !== null) seekTo(ratio);
+          grabbedAtRef.current = null;
+          setScrubbing(null);
+        },
+
+        onPanResponderTerminate: () => {
+          // Something took the gesture away mid-drag. Seek to where the
+          // finger got to rather than snapping back to where it started,
+          // which is what the user was aiming at either way.
+          const ratio = scrubbingRef.current;
+          if (ratio !== null) seekTo(ratio);
+          grabbedAtRef.current = null;
+          setScrubbing(null);
+        },
+      }),
+    [seekTo],
   );
 
   /** Switch to another item in the folder without leaving the screen. */
@@ -349,7 +433,11 @@ export function PlayerScreen({ route, navigation }: Props) {
     });
   }, []);
 
-  const progress = duration > 0 ? Math.min(1, position / duration) : 0;
+  const playedRatio = duration > 0 ? Math.min(1, position / duration) : 0;
+  const progress = scrubbing ?? playedRatio;
+  // The elapsed time reads out the drag as it happens, so the bar is not the
+  // only thing saying where the finger is.
+  const shownTime = scrubbing === null ? position : scrubbing * duration;
   const upNext = siblings.filter(item =>
     assetId === undefined ? item.uri !== uri : item.assetId !== assetId,
   );
@@ -456,23 +544,31 @@ export function PlayerScreen({ route, navigation }: Props) {
                 styles.progressWrap,
                 fullscreen && { bottom: insets.bottom + 10 },
               ]}>
-              <Pressable
-                onPress={onTrackPress}
-                onLayout={onTrackLayout}
-                hitSlop={{ top: 12, bottom: 12 }}
+              {/*
+                The padding is the touch target. A 4dp bar is nothing to aim
+                at, and hitSlop does not widen what a PanResponder considers
+                its own, only what a Pressable does.
+              */}
+              <View
+                {...panResponder.panHandlers}
+                style={styles.trackTouch}
                 accessibilityRole="adjustable"
                 accessibilityLabel={t('player.seek')}>
-                <View style={styles.track}>
+                <View style={styles.track} onLayout={onTrackLayout}>
                   <View
                     style={[styles.trackFill, { width: `${progress * 100}%` }]}
                   />
                   <View
-                    style={[styles.thumb, { left: `${progress * 100}%` }]}
+                    style={[
+                      styles.thumb,
+                      scrubbing !== null && styles.thumbHeld,
+                      { left: `${progress * 100}%` },
+                    ]}
                   />
                 </View>
-              </Pressable>
+              </View>
               <View style={styles.times}>
-                <Text style={styles.time}>{formatTime(position)}</Text>
+                <Text style={styles.time}>{formatTime(shownTime)}</Text>
                 <View style={styles.timesRight}>
                   <Text style={styles.time}>{formatTime(duration)}</Text>
                   <Pressable
@@ -620,6 +716,11 @@ const styles = StyleSheet.create({
     right: spacing.lg,
     bottom: 10,
   },
+  trackTouch: {
+    // Room above and below the bar for a finger to land on.
+    paddingVertical: 14,
+    justifyContent: 'center',
+  },
   track: {
     height: 4,
     borderRadius: 2,
@@ -638,6 +739,15 @@ const styles = StyleSheet.create({
     marginLeft: -7,
     borderRadius: 7,
     backgroundColor: colors.accent,
+  },
+  // Grows under the finger, which is both a grip to look at and a sign the
+  // bar took the gesture.
+  thumbHeld: {
+    top: -9,
+    width: 22,
+    height: 22,
+    marginLeft: -11,
+    borderRadius: 11,
   },
   times: {
     marginTop: spacing.sm,
