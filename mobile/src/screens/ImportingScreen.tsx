@@ -18,6 +18,8 @@ import {
   type ImportOutcome,
   type ImportReport,
 } from '../services/importMedia';
+import { discardUnpacked, unpackArchives } from '../services/zipImport';
+import type { MediaItem } from '../services/mediaLibrary';
 import { colors, fontSize, radius, spacing } from '../theme';
 import type { RootStackParamList } from '../navigation/types';
 
@@ -48,11 +50,18 @@ function formatBytes(bytes: number): string {
  */
 export function ImportingScreen({ route, navigation }: Props) {
   const insets = useSafeAreaInsets();
-  const { items, targetFolderId, deleteOriginals } = route.params;
+  const { items: shared, archives, targetFolderId, deleteOriginals } =
+    route.params;
   const { t } = useI18n();
 
+  // What is being imported. Shared archives add to this once they have been
+  // unpacked, which is why it is state rather than the param straight through.
+  const [items, setItems] = useState<MediaItem[]>(shared);
+  const [unpacking, setUnpacking] = useState((archives?.length ?? 0) > 0);
+  const [archiveNote, setArchiveNote] = useState<string | null>(null);
+
   const [report, setReport] = useState<ImportReport>({
-    items: items.map(item => ({
+    items: shared.map(item => ({
       uri: item.uri,
       fileName: item.filename,
       size: item.size,
@@ -69,28 +78,92 @@ export function ImportingScreen({ route, navigation }: Props) {
 
   useEffect(() => {
     let mounted = true;
-    importMedia({
-      items,
-      targetFolderId,
-      deleteOriginals,
-      shouldStop: () => stopRequested.current,
-      onProgress: next => {
-        if (mounted) setReport(next);
-      },
-    })
-      .then(result => {
-        if (mounted) setOutcome(result);
-      })
-      .catch(() => {
-        if (mounted) {
+
+    const run = async () => {
+      let all = shared;
+      let unpackedDir: string | null = null;
+
+      if (archives !== undefined && archives.length > 0) {
+        const unpacked = await unpackArchives(archives);
+        unpackedDir = unpacked.dir;
+        all = [...shared, ...unpacked.items];
+
+        if (!mounted) {
+          await discardUnpacked(unpackedDir);
+          return;
+        }
+
+        setItems(all);
+        setReport({
+          items: all.map(item => ({
+            uri: item.uri,
+            fileName: item.filename,
+            size: item.size,
+            stage: 'waiting' as const,
+          })),
+          current: 0,
+          phase: 'copy',
+        });
+        setUnpacking(false);
+
+        // An archive that gave nothing is reported as that, not as an empty
+        // import. Everything failing is the shape an encrypted one takes,
+        // which java.util.zip cannot read and will not say so itself.
+        setArchiveNote(
+          unpacked.items.length === 0
+            ? t(
+                unpacked.failed > 0
+                  ? 'importing.zipUnreadable'
+                  : 'importing.zipNoMedia',
+              )
+            : unpacked.skipped > 0 || unpacked.failed > 0
+              ? t('importing.zipSkipped', {
+                  skipped: String(unpacked.skipped),
+                  failed: String(unpacked.failed),
+                })
+              : null,
+        );
+
+        if (all.length === 0) {
+          await discardUnpacked(unpackedDir);
           setOutcome({
             imported: 0,
-            failed: items.length,
+            failed: 0,
             cancelled: false,
             originalsDeleted: false,
           });
+          return;
         }
+      }
+
+      const result = await importMedia({
+        items: all,
+        targetFolderId,
+        deleteOriginals,
+        shouldStop: () => stopRequested.current,
+        onProgress: next => {
+          if (mounted) setReport(next);
+        },
       });
+
+      // The copies are in storage and have rows of their own now, so what was
+      // unpacked is waste. Cleared whether or not this screen is still up.
+      await discardUnpacked(unpackedDir);
+      if (mounted) setOutcome(result);
+    };
+
+    run().catch(() => {
+      if (mounted) {
+        setUnpacking(false);
+        setOutcome({
+          imported: 0,
+          failed: shared.length,
+          cancelled: false,
+          originalsDeleted: false,
+        });
+      }
+    });
+
     return () => {
       mounted = false;
     };
@@ -102,7 +175,10 @@ export function ImportingScreen({ route, navigation }: Props) {
   const done = report.items.filter(
     item => item.stage === 'done' || item.stage === 'failed',
   ).length;
-  const totalBytes = items.reduce((sum, item) => sum + (item.size ?? 0), 0);
+  const totalBytes = items.reduce(
+    (sum, item) => sum + (item.size ?? 0),
+    0,
+  );
   const progress = items.length > 0 ? done / items.length : 0;
 
   const onCancel = useCallback(() => {
@@ -162,7 +238,9 @@ export function ImportingScreen({ route, navigation }: Props) {
         <Text style={styles.title}>
           {outcome ? t('importing.finishedTitle') : t('importing.title')}
         </Text>
-        <Text style={styles.subtitle}>{t('importing.keepForeground')}</Text>
+        <Text style={styles.subtitle}>
+          {unpacking ? t('importing.unpacking') : t('importing.keepForeground')}
+        </Text>
       </View>
 
       <View style={styles.card}>
@@ -222,6 +300,11 @@ export function ImportingScreen({ route, navigation }: Props) {
               )
             : t('importing.deleteNotice')}
         </Text>
+        {archiveNote !== null ? (
+          <Text style={[styles.noticeText, styles.noticeArchive]}>
+            {archiveNote}
+          </Text>
+        ) : null}
       </View>
 
       <Pressable
@@ -379,6 +462,10 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     fontSize: fontSize.label,
     lineHeight: 20,
+  },
+  noticeArchive: {
+    marginTop: spacing.sm,
+    color: colors.textPrimary,
   },
   button: {
     marginHorizontal: 20,

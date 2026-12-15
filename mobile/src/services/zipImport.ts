@@ -1,0 +1,111 @@
+import { DocumentDirectoryPath } from '@dr.pogodin/react-native-fs';
+import { NativeModules } from 'react-native';
+import type { MediaItem } from './mediaLibrary';
+
+type ExtractedFile = {
+  path: string;
+  name: string;
+  mimeType: string;
+  size: number;
+};
+
+type ExtractResult = {
+  files: ExtractedFile[];
+  skipped: number;
+  failed: number;
+};
+
+type ZipNative = {
+  extract(uriString: string, destDir: string): Promise<ExtractResult>;
+  clear(destDir: string): Promise<boolean>;
+};
+
+/**
+ * Optional, like the other native modules here: this file reloads on its own
+ * while the native side only arrives with a rebuild.
+ */
+const native = NativeModules.Zip as ZipNative | undefined;
+
+export const canUnpackZip = native !== undefined;
+
+/**
+ * Where entries are unpacked on the way in.
+ *
+ * Deliberately not under MEDIA_DIR. Everything in there is meant to be a file
+ * some database row points at, and a run that dies half way would otherwise
+ * leave things sitting among the real assets with nothing to say they are not
+ * assets themselves.
+ */
+const UNPACK_DIR = `${DocumentDirectoryPath}/unzip`;
+
+export type Unpacked = {
+  items: MediaItem[];
+  /** Entries that were not pictures or videos, and so were left alone. */
+  skipped: number;
+  /** Entries that could not be read. An encrypted archive fails every one. */
+  failed: number;
+  /** Pass to discardUnpacked once the import has finished with them. */
+  dir: string | null;
+};
+
+/**
+ * Unpack the media out of shared archives, ready for the ordinary import.
+ *
+ * The files come out as file:// items with a real size, so the import copies
+ * them into storage, names them from the mime type, thumbnails them and
+ * measures them exactly as a gallery import does. Nothing about zips reaches
+ * any of that code.
+ *
+ * It does mean the contents are written twice, once here and once by the
+ * copy. That is the price of there being only one import path, and only one
+ * import path is why a file out of a zip gets a correct extension, a
+ * thumbnail and a length without any of it being written a second time.
+ */
+export async function unpackArchives(
+  uris: readonly string[],
+): Promise<Unpacked> {
+  if (native === undefined || uris.length === 0) {
+    return { items: [], skipped: 0, failed: 0, dir: null };
+  }
+
+  const items: MediaItem[] = [];
+  let skipped = 0;
+  let failed = 0;
+
+  for (let i = 0; i < uris.length; i++) {
+    const uri = uris[i];
+    if (uri === undefined) continue;
+
+    // One directory per archive, so two zips sharing a file name do not
+    // land on each other.
+    const dir = `${UNPACK_DIR}/${i}`;
+    try {
+      const result = await native.extract(uri, dir);
+      skipped += result.skipped;
+      failed += result.failed;
+      for (const file of result.files) {
+        items.push({
+          uri: `file://${file.path}`,
+          type: file.mimeType.startsWith('video/') ? 'video' : 'photo',
+          mimeType: file.mimeType,
+          filename: file.name,
+          size: file.size,
+          width: 0,
+          height: 0,
+        });
+      }
+    } catch {
+      // A zip that will not open at all. Counted so the screen can say
+      // something happened rather than reporting an empty archive.
+      failed++;
+    }
+  }
+
+  return { items, skipped, failed, dir: UNPACK_DIR };
+}
+
+/** Throw away what was unpacked, once the import has copied it. */
+export async function discardUnpacked(dir: string | null): Promise<void> {
+  if (native === undefined || dir === null) return;
+  await native.clear(dir);
+}

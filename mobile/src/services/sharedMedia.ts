@@ -42,22 +42,47 @@ function toMediaItem(uri: string, mimeType: string): MediaItem {
   };
 }
 
-/** Pair up the two parallel arrays, dropping anything malformed. */
-function parse(payload: SharedMediaPayload | null | undefined): MediaItem[] {
-  if (!payload) return [];
+/** Must match ARCHIVE_TYPES in SharedMedia.kt. */
+const ARCHIVE_TYPES = ['application/zip', 'application/x-zip-compressed'];
+
+/** What arrived in one share: files to import, and archives to unpack first. */
+export type SharedIntake = {
+  media: MediaItem[];
+  archives: string[];
+};
+
+export function isEmptyIntake(intake: SharedIntake): boolean {
+  return intake.media.length === 0 && intake.archives.length === 0;
+}
+
+/**
+ * Pair up the two parallel arrays, dropping anything malformed.
+ *
+ * An archive is kept as a bare uri rather than turned into a MediaItem. It is
+ * neither a photo nor a video, and calling it one so that it fits the array
+ * would mean every screen downstream carrying a thing that only looks like a
+ * picture.
+ */
+function parse(payload: SharedMediaPayload | null | undefined): SharedIntake {
+  const empty: SharedIntake = { media: [], archives: [] };
+  if (!payload) return empty;
   const uris = payload[URIS_KEY];
   const types = payload[TYPES_KEY];
-  if (!Array.isArray(uris) || !Array.isArray(types)) return [];
+  if (!Array.isArray(uris) || !Array.isArray(types)) return empty;
 
-  const items: MediaItem[] = [];
+  const media: MediaItem[] = [];
+  const archives: string[] = [];
   for (let i = 0; i < uris.length; i++) {
     const uri = uris[i];
     const type = types[i];
-    if (typeof uri === 'string' && typeof type === 'string') {
-      items.push(toMediaItem(uri, type));
+    if (typeof uri !== 'string' || typeof type !== 'string') continue;
+    if (ARCHIVE_TYPES.includes(type)) {
+      archives.push(uri);
+    } else {
+      media.push(toMediaItem(uri, type));
     }
   }
-  return items;
+  return { media, archives };
 }
 
 /**
@@ -67,7 +92,7 @@ function parse(payload: SharedMediaPayload | null | undefined): MediaItem[] {
  * once -- the props do not change for the life of the component, so a second
  * read would re-import the same files.
  */
-export function sharedMediaFromProps(props: unknown): MediaItem[] {
+export function sharedMediaFromProps(props: unknown): SharedIntake {
   return parse(props as SharedMediaPayload);
 }
 
@@ -86,12 +111,12 @@ export function sharedMediaFromProps(props: unknown): MediaItem[] {
  * build for.
  */
 export function subscribeSharedMedia(
-  onShared: (items: MediaItem[]) => void,
+  onShared: (intake: SharedIntake) => void,
 ): () => void {
   const emitter = new NativeEventEmitter();
   const subscription = emitter.addListener(EVENT, (payload: unknown) => {
-    const items = parse(payload as SharedMediaPayload);
-    if (items.length > 0) onShared(items);
+    const intake = parse(payload as SharedMediaPayload);
+    if (!isEmptyIntake(intake)) onShared(intake);
   });
   return () => subscription.remove();
 }

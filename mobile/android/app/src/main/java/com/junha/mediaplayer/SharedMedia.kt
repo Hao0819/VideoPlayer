@@ -24,6 +24,16 @@ import com.facebook.react.bridge.ReactContext
  */
 object SharedMedia {
   const val EVENT = "sharedMediaReceived"
+
+  /**
+   * Zips are let in so their contents can be imported.
+   *
+   * Only the two types a file manager actually declares for a .zip.
+   * application/octet-stream is what some of them send instead, and it is
+   * deliberately not here: accepting it would put this app in the share
+   * sheet for every file Android cannot identify.
+   */
+  private val ARCHIVE_TYPES = setOf("application/zip", "application/x-zip-compressed")
   const val URIS_KEY = "sharedMediaUris"
   const val TYPES_KEY = "sharedMediaTypes"
 
@@ -52,7 +62,9 @@ object SharedMedia {
     val types = mutableListOf<String>()
     for (uri in uris) {
       val type = resolver.getType(uri) ?: continue
-      if (!type.startsWith("image/") && !type.startsWith("video/")) continue
+      val wanted =
+          type.startsWith("image/") || type.startsWith("video/") || type in ARCHIVE_TYPES
+      if (!wanted) continue
       accepted.add(uri.toString())
       types.add(type)
     }

@@ -16,6 +16,7 @@ class AppPackage : ReactPackage {
           VideoThumbnailModule(reactContext),
           BiometricModule(reactContext),
           MediaExportModule(reactContext),
+          ZipModule(reactContext),
       )
 
   override fun createViewManagers(

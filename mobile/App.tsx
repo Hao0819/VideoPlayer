@@ -19,10 +19,11 @@ import {
 import { I18nProvider } from './src/i18n/I18nProvider';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import {
+  isEmptyIntake,
   sharedMediaFromProps,
   subscribeSharedMedia,
 } from './src/services/sharedMedia';
-import type { MediaItem } from './src/services/mediaLibrary';
+import type { SharedIntake } from './src/services/sharedMedia';
 import type { RootStackParamList } from './src/navigation/types';
 import { colors } from './src/theme';
 
@@ -61,7 +62,7 @@ function App(props: unknown) {
    * the life of this component, so reading them again would import the same
    * files a second time.
    */
-  const pending = useRef<MediaItem[] | null | undefined>(undefined);
+  const pending = useRef<SharedIntake | null | undefined>(undefined);
   if (pending.current === undefined) {
     pending.current = sharedMediaFromProps(props);
   }
@@ -70,8 +71,8 @@ function App(props: unknown) {
 
   const flush = useCallback(() => {
     if (!navigatorReady.current || !navigationRef.isReady()) return;
-    const items = pending.current;
-    if (!items || items.length === 0) return;
+    const intake = pending.current;
+    if (!intake || isEmptyIntake(intake)) return;
     pending.current = null;
 
     // push, not navigate. navigate would find the Importing screen already
@@ -85,7 +86,8 @@ function App(props: unknown) {
     // they land in Uncategorised and can be moved later.
     navigationRef.dispatch(
       StackActions.push('Importing', {
-        items,
+        items: intake.media,
+        archives: intake.archives,
         targetFolderId: null,
         deleteOriginals: false,
       }),
@@ -94,8 +96,8 @@ function App(props: unknown) {
 
   useEffect(
     () =>
-      subscribeSharedMedia(items => {
-        pending.current = items;
+      subscribeSharedMedia(intake => {
+        pending.current = intake;
         flush();
       }),
     [flush],

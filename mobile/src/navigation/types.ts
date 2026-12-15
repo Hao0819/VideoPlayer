@@ -56,6 +56,12 @@ export type RootStackParamList = {
    */
   Importing: {
     items: MediaItem[];
+    /**
+     * Zip uris to unpack before importing, from a share. The screen does that
+     * first and adds what comes out to items, so the run that follows is an
+     * ordinary import and knows nothing about archives.
+     */
+    archives?: string[];
     targetFolderId: string | null;
     deleteOriginals: boolean;
   };

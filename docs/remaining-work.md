@@ -31,9 +31,6 @@ moved to a TextureView first. The player's existing tap, double tap and
 full screen gestures then have to be arbitrated against the pinch. Needs a
 rebuild.
 
-### Unpacking a zip into a folder
-See below.
-
 ## Decided against
 
 The owner ruled both of these out on 2026-12-15. They are written down so
@@ -66,7 +63,36 @@ https://claude.ai/artifact/MuTQjZqVdjo5kfrEaCDsMa -- the share-into-app
 section, a format test list item, an MVP checklist item, and two wording
 changes about progress and backgrounding.
 
-## Unpacking a zip: how it would work
+## Unpacking a zip: built 2026-12-15
+
+Shared in rather than picked: `application/zip` and
+`application/x-zip-compressed` are in the `SEND` and `SEND_MULTIPLE` intent
+filters, so a zip can be shared into the app the way photos already are.
+`application/octet-stream`, which some file managers send instead, is
+deliberately not accepted -- it would put this app in the share sheet for
+every file Android cannot identify. A zip from one of those apps will not
+offer the player, and that is the trade.
+
+`ZipModule` unpacks to a directory outside `MEDIA_DIR`, and the importing
+screen adds what came out to its list before the ordinary import runs. So a
+file out of an archive is named from its mime type, thumbnailed, measured and
+given a row by exactly the same code as a gallery import, and none of that
+code knows archives exist. The contents are written twice, once unpacked and
+once copied, which is the price of there being one import path rather than
+two.
+
+Entries are never written to the path the archive asks for. The name is cut
+down to its last segment and stripped to characters a file system cannot read
+as structure, then used under a directory this code chose, so `../../` is not
+checked for but cannot be expressed. Fourteen hostile entry names were run
+through that reduction, including Windows separators, a null byte and a bare
+`..`; none produced a path outside the destination.
+
+An encrypted archive fails every entry, and `java.util.zip` does not say why.
+The screen reports that nothing could be read and that it may be password
+protected, rather than claiming the zip was empty.
+
+### What was considered and not done
 
 Feasible, and it fits what is already here.
 

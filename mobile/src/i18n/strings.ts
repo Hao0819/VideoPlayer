@@ -174,6 +174,12 @@ const en = {
   'importing.title': 'Importing',
   'importing.finishedTitle': 'Import finished',
   'importing.keepForeground': 'Keep the app in the foreground until this is done',
+  'importing.unpacking': 'Unpacking the archive...',
+  'importing.zipNoMedia': 'That archive had no pictures or videos in it.',
+  'importing.zipUnreadable':
+    'Nothing could be read from that archive. It may be password protected.',
+  'importing.zipSkipped':
+    '{skipped} entries were not pictures or videos, and {failed} could not be read.',
   'importing.progressCount': '{done} of {total} done',
   'importing.stepCopy': '1 Copy and check',
   'importing.stepDelete': '2 Delete the originals',
@@ -392,6 +398,10 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'importing.title': '正在导入',
   'importing.finishedTitle': '导入结束',
   'importing.keepForeground': '完成之前请保持 App 在前台',
+  'importing.unpacking': '正在解压…',
+  'importing.zipNoMedia': '这个压缩包里没有图片或视频。',
+  'importing.zipUnreadable': '这个压缩包读不出任何内容,可能设了密码。',
+  'importing.zipSkipped': '{skipped} 个条目不是图片或视频,{failed} 个读不出来。',
   'importing.progressCount': '已完成 {done} / {total}',
   'importing.stepCopy': '1 复制并校验',
   'importing.stepDelete': '2 删除相册原件',
