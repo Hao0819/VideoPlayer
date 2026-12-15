@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -159,6 +159,56 @@ export function FolderScreen({ route, navigation }: Props) {
     setSelected([]);
   }, []);
 
+  /**
+   * The title and the "..." live in the stack's own header.
+   *
+   * This screen used to draw its own row under that header, which gave it two
+   * back arrows and two top insets. The header was already there, so the row
+   * went instead of the header.
+   *
+   * In selection mode the back arrow is replaced rather than hidden: it would
+   * leave the folder, and what that control should do there is cancel.
+   */
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerTitle: selecting
+        ? t('folder.selectedCount', { count: String(selected.length) })
+        : name,
+      headerTitleAlign: 'center',
+      headerBackVisible: !selecting,
+      headerLeft: selecting
+        ? () => (
+            <Pressable
+              onPress={endSelecting}
+              style={styles.headerButton}
+              accessibilityRole="button">
+              <Text style={styles.cancel}>{t('common.cancel')}</Text>
+            </Pressable>
+          )
+        : undefined,
+      headerRight:
+        !selecting && isRealFolder
+          ? () => (
+              <Pressable
+                onPress={() => setMenuOpen(true)}
+                style={styles.headerButton}
+                accessibilityRole="button"
+                accessibilityLabel={t('common.moreActions')}>
+                <Text style={styles.icon}>⋯</Text>
+              </Pressable>
+            )
+          : undefined,
+    });
+  }, [
+    navigation,
+    selecting,
+    selected.length,
+    name,
+    isRealFolder,
+    endSelecting,
+    t,
+  ]);
+
   const onRename = useCallback(() => {
     const next = draftName.trim();
     if (next.length === 0) return;
@@ -244,33 +294,6 @@ export function FolderScreen({ route, navigation }: Props) {
 
   const header = (
     <View style={styles.header}>
-      <View style={styles.titleRow}>
-        <Pressable
-          onPress={selecting ? endSelecting : navigation.goBack}
-          style={styles.iconButton}
-          accessibilityRole="button"
-          accessibilityLabel={selecting ? t('common.cancel') : t('common.back')}>
-          <Text style={selecting ? styles.cancel : styles.icon}>
-            {selecting ? t('common.cancel') : '‹'}
-          </Text>
-        </Pressable>
-        <Text style={styles.title} numberOfLines={1}>
-          {selecting
-            ? t('folder.selectedCount', { count: String(selected.length) })
-            : name}
-        </Text>
-        {!selecting && isRealFolder ? (
-          <Pressable
-            onPress={() => setMenuOpen(true)}
-            style={styles.iconButton}
-            accessibilityRole="button"
-            accessibilityLabel={t('common.moreActions')}>
-            <Text style={styles.icon}>⋯</Text>
-          </Pressable>
-        ) : (
-          <View style={styles.iconButton} />
-        )}
-      </View>
       <Text style={styles.meta} numberOfLines={2}>
         {note ??
           (selecting
@@ -284,7 +307,7 @@ export function FolderScreen({ route, navigation }: Props) {
   );
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top }]}>
+    <View style={styles.root}>
       <ThumbnailGrid
         items={items}
         header={header}
@@ -382,41 +405,49 @@ export function FolderScreen({ route, navigation }: Props) {
         ]}
       />
 
+      {/*
+        Centred, not a bottom sheet. The keyboard opens straight away for the
+        name field, and at the bottom of the screen it covered the field and
+        the button both.
+      */}
       <Modal
         visible={renaming}
         animationType="fade"
         transparent
         onRequestClose={() => setRenaming(false)}>
         <Pressable
-          style={styles.scrim}
+          style={styles.dialogScrim}
           onPress={() => setRenaming(false)}
           accessibilityRole="button"
-          accessibilityLabel={t('common.cancel')}
-        />
-        <View
-          style={[styles.sheet, { paddingBottom: insets.bottom + spacing.xl }]}>
-          <Text style={styles.sheetTitle}>{t('folder.rename')}</Text>
-          <TextInput
-            value={draftName}
-            onChangeText={setDraftName}
-            style={styles.input}
-            maxLength={MAX_NAME_LENGTH}
-            autoFocus
-            returnKeyType="done"
-            onSubmitEditing={onRename}
-            accessibilityLabel={t('folder.rename')}
-          />
-          <Pressable
-            onPress={onRename}
-            disabled={draftName.trim().length === 0}
-            style={[
-              styles.action,
-              draftName.trim().length === 0 && styles.actionDisabled,
-            ]}
-            accessibilityRole="button">
-            <Text style={styles.actionLabel}>{t('folder.renameConfirm')}</Text>
+          accessibilityLabel={t('common.cancel')}>
+          {/* Taps inside the dialog stop here instead of closing it. */}
+          <Pressable style={styles.dialog} onPress={() => {}}>
+            <Text style={styles.sheetTitle}>{t('folder.rename')}</Text>
+            <TextInput
+              value={draftName}
+              onChangeText={setDraftName}
+              style={styles.input}
+              maxLength={MAX_NAME_LENGTH}
+              autoFocus
+              selectTextOnFocus
+              returnKeyType="done"
+              onSubmitEditing={onRename}
+              accessibilityLabel={t('folder.rename')}
+            />
+            <Pressable
+              onPress={onRename}
+              disabled={draftName.trim().length === 0}
+              style={[
+                styles.action,
+                draftName.trim().length === 0 && styles.actionDisabled,
+              ]}
+              accessibilityRole="button">
+              <Text style={styles.actionLabel}>
+                {t('folder.renameConfirm')}
+              </Text>
+            </Pressable>
           </Pressable>
-        </View>
+        </Pressable>
       </Modal>
     </View>
   );
@@ -430,13 +461,7 @@ const styles = StyleSheet.create({
   header: {
     paddingBottom: spacing.md,
   },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.sm,
-  },
-  iconButton: {
+  headerButton: {
     minWidth: MIN_TOUCH,
     height: MIN_TOUCH,
     alignItems: 'center',
@@ -451,14 +476,6 @@ const styles = StyleSheet.create({
     color: colors.accent,
     fontSize: fontSize.body,
     fontWeight: '500',
-  },
-  title: {
-    flex: 1,
-    minWidth: 0,
-    textAlign: 'center',
-    color: colors.textPrimary,
-    fontSize: fontSize.heading,
-    fontWeight: '600',
   },
   meta: {
     paddingTop: spacing.xs,
@@ -534,16 +551,16 @@ const styles = StyleSheet.create({
     fontSize: fontSize.body,
     fontWeight: '500',
   },
-  scrim: {
+  dialogScrim: {
     flex: 1,
+    justifyContent: 'center',
+    paddingHorizontal: 20,
     backgroundColor: 'rgba(0,0,0,0.62)',
   },
-  sheet: {
-    paddingTop: spacing.lg,
-    paddingHorizontal: 20,
+  dialog: {
+    padding: spacing.lg,
     gap: spacing.md,
-    borderTopLeftRadius: radius.sheet,
-    borderTopRightRadius: radius.sheet,
+    borderRadius: radius.card,
     backgroundColor: colors.card,
   },
   sheetTitle: {

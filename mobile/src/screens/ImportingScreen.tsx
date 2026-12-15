@@ -241,7 +241,9 @@ export function ImportingScreen({ route, navigation }: Props) {
 
   return (
     <ScrollView
-      style={[styles.root, { paddingTop: insets.top }]}
+      // No top inset: this screen is pushed with the stack header, which
+      // already sits below the status bar. Adding one here counted it twice.
+      style={styles.root}
       contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xl }}>
       {header}
       <FlatList
