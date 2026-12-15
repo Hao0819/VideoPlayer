@@ -31,3 +31,6 @@ desktop/dist/
 # 媒体测试素材:格式测试清单用的样片体积大,不进仓库
 testdata/
 samples/
+
+# 手机数据备份:run-as tar 导出的整包,几个 GB,绝不进仓库
+*.tar
