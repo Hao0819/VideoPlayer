@@ -10,6 +10,8 @@ export const colors = {
   background: '#0E1014',
   /** Card surface */
   card: '#181B21',
+  /** A surface sitting on a card: the chosen row of a picker */
+  surfaceRaised: '#242932',
   /** Bottom tab bar */
   tabBar: '#12151A',
   /** Borders */

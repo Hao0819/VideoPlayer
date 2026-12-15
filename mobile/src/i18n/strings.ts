@@ -173,6 +173,10 @@ const en = {
   'player.untitled': 'Untitled',
   'player.speed': 'Speed',
   'player.fit': 'Picture',
+  'player.fullscreen': 'Full screen',
+  'player.exitFullscreen': 'Leave full screen',
+  'player.surfaceHint': 'Tap for the controls, double tap to pause',
+  'player.upNext': 'Also in this folder',
   'player.fitHint':
     'Fit shows the whole frame. Fill zooms in until the screen is covered and crops what hangs over. Stretch covers it by distorting the picture.',
   'player.fit_contain': 'Fit',
@@ -185,9 +189,6 @@ const en = {
   'player.errorTitle': 'Cannot play this video',
   'player.errorBody':
     'media3 has no decoder for this file on this device. The VLC engine, due in the second half of stage 1, is meant for exactly this case.',
-  'player.engine': 'media3 / ExoPlayer',
-  'player.engineBody':
-    'The system engine. Subtitle and audio-track selection and the VLC fallback are not wired up yet.',
 
   // 8 Photo viewer
 
@@ -367,6 +368,10 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'player.untitled': '未命名',
   'player.speed': '倍速',
   'player.fit': '画面',
+  'player.fullscreen': '全屏',
+  'player.exitFullscreen': '退出全屏',
+  'player.surfaceHint': '点一下出控件,点两下暂停',
+  'player.upNext': '同一文件夹里的其他内容',
   'player.fitHint':
     '适应:完整显示整个画面。填充:放大到铺满屏幕,超出的部分裁掉。拉伸:靠变形铺满,画面比例会不对。',
   'player.fit_contain': '适应',
@@ -379,8 +384,6 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'player.errorTitle': '无法播放此视频',
   'player.errorBody':
     '这台设备上的 media3 没有对应解码器。阶段一后半段接入的 VLC 内核正是为这种情况准备的。',
-  'player.engine': 'media3 / ExoPlayer',
-  'player.engineBody': '系统内核。字幕、音轨选择和 VLC 兜底都还没接。',
 
 
   'folder.counts': '{videos} 个视频 · {photos} 张照片',

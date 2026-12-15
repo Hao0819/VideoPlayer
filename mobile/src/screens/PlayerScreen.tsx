@@ -1,5 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  BackHandler,
+  FlatList,
+  Image,
   Pressable,
   StatusBar,
   StyleSheet,
@@ -15,10 +18,21 @@ import Video, {
 } from 'react-native-video';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ActionSheet, type SheetAction } from '../components/ActionSheet';
+import {
+  PickerPopover,
+  type Anchor,
+  type PopoverOption,
+} from '../components/PickerPopover';
 import { useI18n } from '../i18n/I18nProvider';
 import { setFolderCover } from '../db';
-import { UNCATEGORISED_ID } from '../services/library';
-import { MIN_TOUCH, colors, fontSize, spacing } from '../theme';
+import { UNCATEGORISED_ID, loadFolderContents } from '../services/library';
+import {
+  lockLandscape,
+  lockPortrait,
+  unlockOrientation,
+} from '../services/screenOrientation';
+import { MIN_TOUCH, colors, fontSize, radius, spacing } from '../theme';
+import type { MediaItem } from '../services/mediaLibrary';
 import type { RootStackParamList } from '../navigation/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Player'>;
@@ -27,17 +41,27 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Player'>;
 const RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 3] as const;
 
 /**
- * How the picture fills the screen.
+ * How the picture fills the frame.
  *
- * contain fits the whole frame and leaves bars; cover fills the screen and
- * crops the overflow, which is what "zoom in" means on a phone player;
- * stretch fills it by distorting. react-native-video takes these directly.
+ * contain fits the whole picture and leaves bars; cover fills the frame and
+ * crops the overflow; stretch fills it by distorting. react-native-video
+ * takes these directly. Full screen is a separate thing and does both: it
+ * gives the picture the whole display and turns it to suit.
  */
 const FITS = ['contain', 'cover', 'stretch'] as const;
 type Fit = (typeof FITS)[number];
 
 /** How long the controls stay up after a tap, while playing. */
 const CONTROLS_TIMEOUT_MS = 3000;
+
+/**
+ * How close two taps must be to count as one double tap.
+ *
+ * It is also how long a tap that would hide the controls waits before it
+ * does, since until the window is up that tap may yet turn out to be the
+ * first half of a double one.
+ */
+const DOUBLE_TAP_MS = 280;
 
 /** Seconds as m:ss, or h:mm:ss once it runs past an hour. */
 function formatTime(seconds: number): string {
@@ -53,22 +77,27 @@ function formatTime(seconds: number): string {
 /**
  * 7 Video playback, on react-native-video (media3/ExoPlayer).
  *
- * Playback state lives here rather than in the Video component: the picture
- * is driven by `paused` and `rate` props, and position comes back through
- * onProgress. Seeking is the one thing that goes the other way, through the
- * ref, because there is no `position` prop to set.
- *
- * Deliberately not handled yet: subtitle and audio-track selection, and the
- * VLC fallback for what media3 cannot decode. onError below is where that
- * fallback will hook in, which is why it reports the failure instead of
- * swallowing it.
+ * The route carries what to play. Everything that can change while the screen
+ * is up -- including which item that is, since the list underneath can switch
+ * to another one -- is state here rather than route params.
  */
 export function PlayerScreen({ route, navigation }: Props) {
   const insets = useSafeAreaInsets();
   const { t } = useI18n();
-  const { uri, assetId, folderId, title } = route.params;
+  const { folderId } = route.params;
 
   const videoRef = useRef<VideoRef>(null);
+  const speedButtonRef = useRef<React.ComponentRef<typeof View>>(null);
+
+  const [current, setCurrent] = useState<{
+    uri: string;
+    assetId?: string;
+    title?: string;
+  }>({
+    uri: route.params.uri,
+    assetId: route.params.assetId,
+    title: route.params.title,
+  });
 
   const [paused, setPaused] = useState(false);
   const [rate, setRate] = useState<number>(1);
@@ -79,10 +108,16 @@ export function PlayerScreen({ route, navigation }: Props) {
   const [failed, setFailed] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
   const [trackWidth, setTrackWidth] = useState(0);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [portraitVideo, setPortraitVideo] = useState(false);
+  const [siblings, setSiblings] = useState<readonly MediaItem[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [speedOpen, setSpeedOpen] = useState(false);
+  const [speedAnchor, setSpeedAnchor] = useState<Anchor | null>(null);
   const [fitOpen, setFitOpen] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+
+  const { uri, assetId, title } = current;
 
   // The menu only offers what this video can actually do. A cover belongs to
   // a real folder row, and Uncategorised is the absence of one; moving and
@@ -113,6 +148,23 @@ export function PlayerScreen({ route, navigation }: Props) {
     });
   }
 
+  // What else is in this folder, so the space under the video is not empty.
+  useEffect(() => {
+    if (folderId === undefined) return;
+    let live = true;
+    loadFolderContents(folderId)
+      .then(result => {
+        if (live) setSiblings(result.items);
+      })
+      .catch(() => {
+        // Not worth reporting: the list is an extra, and the video plays
+        // whether or not we can say what sits beside it.
+      });
+    return () => {
+      live = false;
+    };
+  }, [folderId]);
+
   // Hide the controls again while playback runs. Paused, ended or failed they
   // stay up: there is nothing to watch underneath them.
   useEffect(() => {
@@ -124,8 +176,45 @@ export function PlayerScreen({ route, navigation }: Props) {
     return () => clearTimeout(timer);
   }, [controlsVisible, paused, ended, failed]);
 
+  /**
+   * Full screen turns the display to suit the video, the way a phone player
+   * is expected to: a tall video stays upright and fills the screen, a wide
+   * one turns the screen sideways rather than sitting letterboxed in it.
+   *
+   * The Activity declares orientation and screenSize in its configChanges,
+   * so turning does not restart it and playback carries on across the turn.
+   */
+  useEffect(() => {
+    if (!fullscreen) {
+      unlockOrientation();
+      return;
+    }
+    if (portraitVideo) lockPortrait();
+    else lockLandscape();
+  }, [fullscreen, portraitVideo]);
+
+  // Leaving the screen while still sideways would hand the rest of the app a
+  // turned display.
+  useEffect(() => unlockOrientation, []);
+
+  // Back leaves full screen first, and only then the screen. Without this it
+  // would exit straight to the folder, still sideways for a moment.
+  useEffect(() => {
+    if (!fullscreen) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setFullscreen(false);
+      return true;
+    });
+    return () => sub.remove();
+  }, [fullscreen]);
+
   const onLoad = useCallback((data: OnLoadData) => {
     setDuration(data.duration);
+    // Which way full screen should turn. naturalSize is the decoded picture,
+    // so it already accounts for a rotation flag in the file.
+    const w = Number(data.naturalSize?.width ?? 0);
+    const h = Number(data.naturalSize?.height ?? 0);
+    if (w > 0 && h > 0) setPortraitVideo(h > w);
   }, []);
 
   const onProgress = useCallback((data: OnProgressData) => {
@@ -160,17 +249,47 @@ export function PlayerScreen({ route, navigation }: Props) {
     setControlsVisible(true);
   }, [ended, failed]);
 
+  const lastTapRef = useRef(0);
+  const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
+    },
+    [],
+  );
+
   /**
-   * A tap on the picture plays or pauses, and brings the controls back.
+   * One tap works the controls, two pause.
    *
-   * It used to only show and hide the controls, which meant that once they
-   * had timed out there was no way to pause at all: the one control that
-   * could was the one that had just gone.
+   * A single tap brings the controls up and the pause button with them, which
+   * is where pausing lives; a double tap pauses outright. Showing them does
+   * not wait on the double-tap window, so the first tap answers at once;
+   * only hiding waits, since that tap may yet turn out to be the first of a
+   * pair and hiding the controls underneath a pause would be the wrong half.
    */
   const onSurfacePress = useCallback(() => {
-    togglePlay();
-    setControlsVisible(true);
-  }, [togglePlay]);
+    const now = Date.now();
+    if (now - lastTapRef.current < DOUBLE_TAP_MS) {
+      lastTapRef.current = 0;
+      if (hideTimerRef.current) {
+        clearTimeout(hideTimerRef.current);
+        hideTimerRef.current = null;
+      }
+      togglePlay();
+      setControlsVisible(true);
+      return;
+    }
+    lastTapRef.current = now;
+    if (!controlsVisible) {
+      setControlsVisible(true);
+      return;
+    }
+    hideTimerRef.current = setTimeout(() => {
+      hideTimerRef.current = null;
+      setControlsVisible(false);
+    }, DOUBLE_TAP_MS);
+  }, [controlsVisible, togglePlay]);
 
   const onTrackLayout = useCallback((e: LayoutChangeEvent) => {
     setTrackWidth(e.nativeEvent.layout.width);
@@ -194,7 +313,35 @@ export function PlayerScreen({ route, navigation }: Props) {
     [duration, trackWidth],
   );
 
-  const speedActions: SheetAction[] = RATES.map(value => ({
+  /** Switch to another item in the folder without leaving the screen. */
+  const openItem = useCallback(
+    (item: MediaItem) => {
+      if (item.type === 'photo') {
+        if (item.assetId !== undefined && folderId !== undefined) {
+          navigation.navigate('Photo', {
+            assetId: item.assetId,
+            folderId,
+          });
+        }
+        return;
+      }
+      setCurrent({
+        uri: item.uri,
+        assetId: item.assetId,
+        title: item.filename,
+      });
+      setPosition(0);
+      setDuration(0);
+      setEnded(false);
+      setFailed(false);
+      setPaused(false);
+      setNote(null);
+      setControlsVisible(true);
+    },
+    [folderId, navigation],
+  );
+
+  const speedOptions: PopoverOption[] = RATES.map(value => ({
     label: `${value}×`,
     selected: value === rate,
     onPress: () => {
@@ -203,6 +350,15 @@ export function PlayerScreen({ route, navigation }: Props) {
       setControlsVisible(true);
     },
   }));
+
+  // Measured when the button is pressed, not when it is laid out: the row
+  // rides in a list header, so its position on screen moves with the scroll.
+  const openSpeed = useCallback(() => {
+    speedButtonRef.current?.measureInWindow((x, y, width) => {
+      setSpeedAnchor({ x, y, width });
+      setSpeedOpen(true);
+    });
+  }, []);
 
   const fitActions: SheetAction[] = FITS.map(value => ({
     label: t(`player.fit_${value}` as const),
@@ -215,36 +371,78 @@ export function PlayerScreen({ route, navigation }: Props) {
   }));
 
   const progress = duration > 0 ? Math.min(1, position / duration) : 0;
+  const upNext = siblings.filter(item =>
+    assetId === undefined ? item.uri !== uri : item.assetId !== assetId,
+  );
+
+  const listHeader = (
+    <View>
+      <View style={styles.options}>
+        <Pressable
+          ref={speedButtonRef}
+          onPress={openSpeed}
+          style={styles.option}
+          accessibilityRole="button"
+          accessibilityLabel={t('player.speed')}>
+          <Text style={styles.optionLabel}>{t('player.speed')}</Text>
+          <Text style={styles.optionValue}>{rate}×</Text>
+        </Pressable>
+
+        <Pressable
+          onPress={() => setFitOpen(true)}
+          style={styles.option}
+          accessibilityRole="button"
+          accessibilityLabel={t('player.fit')}>
+          <Text style={styles.optionLabel}>{t('player.fit')}</Text>
+          <Text style={styles.optionValue}>
+            {t(`player.fit_${fit}` as const)}
+          </Text>
+        </Pressable>
+      </View>
+
+      {note !== null ? (
+        <View style={styles.infoCard}>
+          <Text style={styles.infoStrong}>{note}</Text>
+        </View>
+      ) : null}
+
+      {upNext.length > 0 ? (
+        <Text style={styles.sectionTitle}>{t('player.upNext')}</Text>
+      ) : null}
+    </View>
+  );
 
   return (
     <View style={styles.root}>
       <StatusBar hidden />
 
-      <View style={[styles.topBar, { paddingTop: insets.top + spacing.sm }]}>
-        <Pressable
-          onPress={navigation.goBack}
-          style={styles.iconButton}
-          accessibilityRole="button"
-          accessibilityLabel={t('common.back')}>
-          <Text style={styles.icon}>‹</Text>
-        </Pressable>
-        <Text style={styles.title} numberOfLines={1}>
-          {title ?? t('player.untitled')}
-        </Text>
-        {menuActions.length > 0 ? (
+      {!fullscreen ? (
+        <View style={[styles.topBar, { paddingTop: insets.top + spacing.sm }]}>
           <Pressable
-            onPress={() => setMenuOpen(true)}
+            onPress={navigation.goBack}
             style={styles.iconButton}
             accessibilityRole="button"
-            accessibilityLabel={t('common.moreActions')}>
-            <Text style={styles.icon}>⋯</Text>
+            accessibilityLabel={t('common.back')}>
+            <Text style={styles.icon}>‹</Text>
           </Pressable>
-        ) : (
-          <View style={styles.iconButton} />
-        )}
-      </View>
+          <Text style={styles.title} numberOfLines={1}>
+            {title ?? t('player.untitled')}
+          </Text>
+          {menuActions.length > 0 ? (
+            <Pressable
+              onPress={() => setMenuOpen(true)}
+              style={styles.iconButton}
+              accessibilityRole="button"
+              accessibilityLabel={t('common.moreActions')}>
+              <Text style={styles.icon}>⋯</Text>
+            </Pressable>
+          ) : (
+            <View style={styles.iconButton} />
+          )}
+        </View>
+      ) : null}
 
-      <View style={styles.surface}>
+      <View style={fullscreen ? styles.surfaceFull : styles.surface}>
         <Video
           ref={videoRef}
           source={{ uri }}
@@ -269,7 +467,7 @@ export function PlayerScreen({ route, navigation }: Props) {
           style={StyleSheet.absoluteFill}
           onPress={onSurfacePress}
           accessibilityRole="button"
-          accessibilityLabel={paused ? t('player.play') : t('player.pause')}
+          accessibilityLabel={t('player.surfaceHint')}
         />
 
         {failed ? (
@@ -297,7 +495,11 @@ export function PlayerScreen({ route, navigation }: Props) {
               </Text>
             </Pressable>
 
-            <View style={styles.progressWrap}>
+            <View
+              style={[
+                styles.progressWrap,
+                fullscreen && { bottom: insets.bottom + 10 },
+              ]}>
               <Pressable
                 onPress={onTrackPress}
                 onLayout={onTrackLayout}
@@ -315,39 +517,61 @@ export function PlayerScreen({ route, navigation }: Props) {
               </Pressable>
               <View style={styles.times}>
                 <Text style={styles.time}>{formatTime(position)}</Text>
-                <Text style={styles.time}>{formatTime(duration)}</Text>
+                <View style={styles.timesRight}>
+                  <Text style={styles.time}>{formatTime(duration)}</Text>
+                  <Pressable
+                    onPress={() => setFullscreen(prev => !prev)}
+                    style={styles.fullscreenButton}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      fullscreen
+                        ? t('player.exitFullscreen')
+                        : t('player.fullscreen')
+                    }>
+                    <Text
+                      style={[
+                        styles.fullscreenGlyph,
+                        fullscreen && styles.fullscreenGlyphOn,
+                      ]}>
+                      ⛶
+                    </Text>
+                  </Pressable>
+                </View>
               </View>
             </View>
           </>
         ) : null}
       </View>
 
-      <View style={styles.options}>
-        <Pressable
-          onPress={() => setSpeedOpen(true)}
-          style={styles.option}
-          accessibilityRole="button"
-          accessibilityLabel={t('player.speed')}>
-          <Text style={styles.optionLabel}>{t('player.speed')}</Text>
-          <Text style={styles.optionValue}>{rate}×</Text>
-        </Pressable>
-
-        <Pressable
-          onPress={() => setFitOpen(true)}
-          style={styles.option}
-          accessibilityRole="button"
-          accessibilityLabel={t('player.fit')}>
-          <Text style={styles.optionLabel}>{t('player.fit')}</Text>
-          <Text style={styles.optionValue}>
-            {t(`player.fit_${fit}` as const)}
-          </Text>
-        </Pressable>
-      </View>
-
-      <View style={styles.infoCard}>
-        <Text style={styles.infoStrong}>{note ?? t('player.engine')}</Text>
-        <Text style={styles.infoBody}>{t('player.engineBody')}</Text>
-      </View>
+      {!fullscreen ? (
+        <FlatList
+          data={upNext}
+          keyExtractor={item => item.assetId ?? item.uri}
+          ListHeaderComponent={listHeader}
+          contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xl }}
+          renderItem={({ item }) => (
+            <Pressable
+              onPress={() => openItem(item)}
+              style={styles.row}
+              accessibilityRole="button">
+              <View style={styles.rowThumb}>
+                <Image
+                  source={{ uri: item.uri }}
+                  style={styles.rowImage}
+                  resizeMode="cover"
+                />
+                {item.type === 'video' ? (
+                  <Text style={styles.rowBadge}>▶</Text>
+                ) : null}
+              </View>
+              <Text style={styles.rowTitle} numberOfLines={2}>
+                {item.filename}
+              </Text>
+            </Pressable>
+          )}
+        />
+      ) : null}
 
       <ActionSheet
         visible={menuOpen}
@@ -355,11 +579,12 @@ export function PlayerScreen({ route, navigation }: Props) {
         actions={menuActions}
       />
 
-      <ActionSheet
+      <PickerPopover
         visible={speedOpen}
         onClose={() => setSpeedOpen(false)}
-        title={t('player.speed')}
-        actions={speedActions}
+        anchor={speedAnchor}
+        options={speedOptions}
+        accessibilityLabel={t('common.cancel')}
       />
 
       <ActionSheet
@@ -409,6 +634,12 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
     backgroundColor: colors.videoSurface,
   },
+  // Full screen is the whole display, so the picture takes every pixel the
+  // window has rather than a 16:9 slice of it.
+  surfaceFull: {
+    flex: 1,
+    backgroundColor: '#000000',
+  },
   playButton: {
     position: 'absolute',
     alignSelf: 'center',
@@ -453,11 +684,28 @@ const styles = StyleSheet.create({
   times: {
     marginTop: spacing.sm,
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  timesRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
   },
   time: {
     color: '#FFFFFF',
     fontSize: fontSize.meta,
+  },
+  fullscreenButton: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  fullscreenGlyph: {
+    color: '#FFFFFF',
+    fontSize: 18,
+  },
+  fullscreenGlyphOn: {
+    color: colors.accent,
   },
   failure: {
     // RN 0.89's generated types no longer expose absoluteFillObject, only the
@@ -523,10 +771,43 @@ const styles = StyleSheet.create({
     fontSize: fontSize.label,
     fontWeight: '600',
   },
-  infoBody: {
-    marginTop: 2,
+  sectionTitle: {
+    marginTop: spacing.lg,
+    marginBottom: spacing.xs,
+    paddingHorizontal: 20,
     color: colors.textSecondary,
     fontSize: fontSize.label,
-    lineHeight: 20,
+    fontWeight: '600',
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: 20,
+  },
+  rowThumb: {
+    width: 108,
+    height: 64,
+    borderRadius: radius.card - 6,
+    overflow: 'hidden',
+    backgroundColor: colors.videoSurface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rowImage: {
+    width: '100%',
+    height: '100%',
+  },
+  rowBadge: {
+    position: 'absolute',
+    color: '#FFFFFF',
+    fontSize: 18,
+  },
+  rowTitle: {
+    flex: 1,
+    minWidth: 0,
+    color: colors.textPrimary,
+    fontSize: fontSize.label,
   },
 });
