@@ -49,7 +49,12 @@ export function ZoomablePhoto({
   // The gestures need the current values to work from, and an Animated.Value
   // cannot be read synchronously, so the same numbers are kept alongside.
   const now = useRef({ scale: 1, x: 0, y: 0 });
-  const start = useRef({ scale: 1, x: 0, y: 0 });
+  // One snapshot each. Sharing a single one let whichever gesture started
+  // later move the other one's ground mid-gesture, and the two of them
+  // wrote a different position every frame, which is what made the picture
+  // shake rather than move.
+  const pinchStart = useRef({ scale: 1, x: 0, y: 0 });
+  const panStart = useRef({ scale: 1, x: 0, y: 0 });
   const zoomed = useRef(false);
 
   /**
@@ -97,11 +102,11 @@ export function ZoomablePhoto({
   const gesture = useMemo(() => {
     const pinch = Gesture.Pinch()
       .onStart(() => {
-        start.current = { ...now.current };
+        pinchStart.current = { ...now.current };
       })
       .onUpdate(event => {
         const next = clamp(
-          start.current.scale * event.scale,
+          pinchStart.current.scale * event.scale,
           MIN_SCALE,
           MAX_SCALE,
         );
@@ -111,12 +116,12 @@ export function ZoomablePhoto({
         // was under the focal gives this.
         const focalX = event.focalX - width / 2;
         const focalY = event.focalY - height / 2;
-        const ratio = next / start.current.scale;
+        const ratio = next / pinchStart.current.scale;
 
         apply({
           scale: next,
-          x: limit(focalX - (focalX - start.current.x) * ratio, width, next),
-          y: limit(focalY - (focalY - start.current.y) * ratio, height, next),
+          x: limit(focalX - (focalX - pinchStart.current.x) * ratio, width, next),
+          y: limit(focalY - (focalY - pinchStart.current.y) * ratio, height, next),
         });
       })
       .onEnd(() => {
@@ -128,10 +133,13 @@ export function ZoomablePhoto({
 
     const pan = Gesture.Pan()
       .enabled(active)
+      // One finger only. Two fingers are a pinch, and the pinch already
+      // moves the picture by holding the point under them; a pan running
+      // alongside would be a second opinion about where that picture goes.
       .minPointers(1)
-      .maxPointers(2)
+      .maxPointers(1)
       .onStart(() => {
-        start.current = { ...now.current };
+        panStart.current = { ...now.current };
       })
       .onUpdate(event => {
         // Zoomed out, the page turn owns sideways movement, so this stays
@@ -139,8 +147,16 @@ export function ZoomablePhoto({
         if (now.current.scale <= MIN_SCALE + 0.01) return;
         apply({
           scale: now.current.scale,
-          x: limit(start.current.x + event.translationX, width, now.current.scale),
-          y: limit(start.current.y + event.translationY, height, now.current.scale),
+          x: limit(
+            panStart.current.x + event.translationX,
+            width,
+            now.current.scale,
+          ),
+          y: limit(
+            panStart.current.y + event.translationY,
+            height,
+            now.current.scale,
+          ),
         });
       })
       .runOnJS(true);
