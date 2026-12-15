@@ -77,9 +77,10 @@ export function PhotoScreen({ route, navigation }: Props) {
   /**
    * Read as pages rather than paged sideways.
    *
-   * Up goes back and down goes on, and so do taps on the left and right
-   * thirds. Sideways swiping is switched off while it is on, so one movement
-   * does not mean two things.
+   * A swipe up goes on and a swipe down goes back, the way a vertical pager
+   * moves. The edges read the other way round, as a direction of travel:
+   * left is back and right is on. Sideways swiping is switched off while
+   * this is on, so one movement does not mean two things.
    */
   const [comic, setComic] = useState(false);
 

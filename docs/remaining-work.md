@@ -39,14 +39,16 @@ handler returns straight away, so the pager never saw the drag. It is
 switched off entirely until there is something to move.
 
 Comic mode, off unless turned on from the photo menu, reads pages instead:
-a swipe up goes back and a swipe down goes on, as does a tap on the left or
-right third, with the middle still showing and hiding the chrome. Sideways
-paging is disabled while it is on, so one movement never means two things.
-The swipes and taps are read inside `ZoomablePhoto` rather than by a layer
-over the top, which would have taken the pinch and the double tap with it.
+a swipe up goes on and a swipe down goes back, the way a vertical pager
+moves, while the left and right thirds read as a direction of travel -- left
+back, right on. The middle still shows and hides the chrome. Sideways paging
+is disabled while it is on, so one movement never means two things. The
+swipes and taps are read inside `ZoomablePhoto` rather than by a layer over
+the top, which would have taken the pinch and the double tap with it.
 
-Up for back and down for on is the reverse of an ordinary vertical pager,
-and is what was asked for; it is two lines to flip.
+The two sets disagreeing is deliberate. Up-for-back was tried first, as
+asked, and swapped after it was used: a page that does not follow the finger
+reads as wrong however it is described.
 
 ### Order within one import
 

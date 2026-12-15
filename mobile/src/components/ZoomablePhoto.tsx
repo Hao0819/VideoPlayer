@@ -36,6 +36,10 @@ type Props = {
    * swipes and the two edge taps itself, because every gesture on this photo
    * has to be arbitrated in one place -- a transparent layer over the top
    * would take the pinch and the double tap with it.
+   *
+   * The sides and the swipes do not agree, and are not meant to: left is back
+   * and right is on, while up is on and down is back. The sides read as a
+   * direction of travel; the swipes move the page itself.
    */
   onPrevious?: () => void;
   onNext?: () => void;
@@ -205,15 +209,16 @@ export function ZoomablePhoto({
       .onEnd(event => {
         if (!comic || now.current.scale > MIN_SCALE + 0.01) return;
         // Mostly vertical, or it was a sideways movement that means nothing
-        // here. Up goes back, down goes on.
+        // here. Up goes on and down goes back, as in any vertical pager: the
+        // page follows the finger, so pushing it up brings the next one in.
         if (
           Math.abs(event.translationY) < SWIPE ||
           Math.abs(event.translationY) <= Math.abs(event.translationX)
         ) {
           return;
         }
-        if (event.translationY < 0) onPrevious?.();
-        else onNext?.();
+        if (event.translationY < 0) onNext?.();
+        else onPrevious?.();
       })
       .runOnJS(true);
 
