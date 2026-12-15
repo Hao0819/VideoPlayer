@@ -100,6 +100,19 @@ export function PlayerScreen({ route, navigation }: Props) {
   });
 
   const [paused, setPaused] = useState(false);
+
+  /**
+   * Bumped for every item started here, and part of the player's key.
+   *
+   * A changed source on its own is not enough: the player kept across the
+   * change is the same one, still holding the state it was left in. Ending
+   * one video and picking another put a fresh video on screen under a replay
+   * button, because the old player announced the end it was already at.
+   *
+   * It counts rather than just following the uri so that starting the same
+   * item again is also a fresh player.
+   */
+  const [playToken, setPlayToken] = useState(0);
   const [rate, setRate] = useState<number>(1);
   const [position, setPosition] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -403,6 +416,7 @@ export function PlayerScreen({ route, navigation }: Props) {
         assetId: item.assetId,
         title: item.filename,
       });
+      setPlayToken(token => token + 1);
       setPosition(0);
       setDuration(0);
       setEnded(false);
@@ -488,6 +502,8 @@ export function PlayerScreen({ route, navigation }: Props) {
 
       <View style={fullscreen ? styles.surfaceFull : styles.surface}>
         <Video
+          // A new player per item, rather than a new source in the old one.
+          key={`${uri}#${playToken}`}
           ref={videoRef}
           source={{ uri }}
           style={StyleSheet.absoluteFill}
