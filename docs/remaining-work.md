@@ -41,8 +41,10 @@ switched off entirely until there is something to move.
 Comic mode, off unless turned on from the photo menu, reads pages instead:
 a swipe up goes on and a swipe down goes back, the way a vertical pager
 moves, while the left and right thirds read as a direction of travel -- left
-back, right on. The middle still shows and hides the chrome. Sideways paging
-is disabled while it is on, so one movement never means two things. The
+back, right on. The middle still shows and hides the chrome. Sideways swiping
+keeps working too: the vertical gesture only activates once a finger has gone
+far enough up or down, and gives up if it goes sideways first, so the pager
+underneath still gets those drags with the page following the finger. The
 swipes and taps are read inside `ZoomablePhoto` rather than by a layer over
 the top, which would have taken the pinch and the double tap with it.
 

@@ -79,8 +79,9 @@ export function PhotoScreen({ route, navigation }: Props) {
    *
    * A swipe up goes on and a swipe down goes back, the way a vertical pager
    * moves. The edges read the other way round, as a direction of travel:
-   * left is back and right is on. Sideways swiping is switched off while
-   * this is on, so one movement does not mean two things.
+   * left is back and right is on. Sideways swiping keeps working as well,
+   * because the photo's vertical gesture stands aside for it rather than
+   * taking every drag.
    */
   const [comic, setComic] = useState(false);
 
@@ -281,9 +282,7 @@ export function PhotoScreen({ route, navigation }: Props) {
         pagingEnabled
         showsHorizontalScrollIndicator={false}
         onMomentumScrollEnd={onScrollEnd}
-        // Sideways paging steps aside in comic mode: the photo reads the
-        // swipes and the edge taps itself.
-        scrollEnabled={!zoomed && !comic}
+        scrollEnabled={!zoomed}
         getItemLayout={(_, i) => ({
           length: width,
           offset: width * i,

@@ -16,6 +16,16 @@ const DOUBLE_TAP_SCALE = 2.5;
 /** How far a finger must travel before it counts as a page turn, in points. */
 const SWIPE = 60;
 
+/**
+ * How far a finger decides which way it is going, in points.
+ *
+ * Under this, nothing has committed. Past it vertically the swipe is a page
+ * turn and this component takes it; past it sideways the pan gives up and the
+ * pager underneath gets the drag, so sideways paging keeps working in comic
+ * mode with the page following the finger as it always did.
+ */
+const DIRECTION = 12;
+
 /** The share of the width at each edge that turns a page in comic mode. */
 const EDGE = 1 / 3;
 
@@ -36,6 +46,10 @@ type Props = {
    * swipes and the two edge taps itself, because every gesture on this photo
    * has to be arbitrated in one place -- a transparent layer over the top
    * would take the pinch and the double tap with it.
+   *
+   * Sideways swiping is left to the pager even here: this pan only activates
+   * once a finger has gone far enough vertically, and gives up if it goes
+   * sideways first, so all three ways of turning a page work together.
    *
    * The sides and the swipes do not agree, and are not meant to: left is back
    * and right is on, while up is on and down is back. The sides read as a
@@ -173,7 +187,10 @@ export function ZoomablePhoto({
       })
       .runOnJS(true);
 
-    const pan = Gesture.Pan()
+    // Built up rather than chained straight through: the limits below apply
+    // only while the picture fits the page, and a zoomed one has to be
+    // draggable in every direction.
+    let pan = Gesture.Pan()
       // Only once there is something to move, or in comic mode, where this
       // is what reads the page turn. While the picture fits the page and the
       // pager owns sideways movement, an enabled pan would take the touch
@@ -208,9 +225,11 @@ export function ZoomablePhoto({
       })
       .onEnd(event => {
         if (!comic || now.current.scale > MIN_SCALE + 0.01) return;
-        // Mostly vertical, or it was a sideways movement that means nothing
-        // here. Up goes on and down goes back, as in any vertical pager: the
-        // page follows the finger, so pushing it up brings the next one in.
+        // Up goes on and down goes back, as in any vertical pager: the page
+        // follows the finger, so pushing it up brings the next one in. The
+        // sideways case never arrives here -- the pan fails before it
+        // activates and the pager handles it -- but it is still checked,
+        // since a gesture that activated vertically can end up anywhere.
         if (
           Math.abs(event.translationY) < SWIPE ||
           Math.abs(event.translationY) <= Math.abs(event.translationX)
@@ -221,6 +240,12 @@ export function ZoomablePhoto({
         else onPrevious?.();
       })
       .runOnJS(true);
+
+    if (comic && !zoomedIn) {
+      pan = pan
+        .activeOffsetY([-DIRECTION, DIRECTION])
+        .failOffsetX([-DIRECTION, DIRECTION]);
+    }
 
     const doubleTap = Gesture.Tap()
       .numberOfTaps(2)
