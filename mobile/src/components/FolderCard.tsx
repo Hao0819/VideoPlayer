@@ -5,7 +5,14 @@ import { colors, fontSize, radius, spacing } from '../theme';
 
 const COVER_SLOTS = 4;
 
-/** Folder card: a 2x2 cover collage, name and count, lock badge when private */
+/**
+ * Folder card: its cover, name and count, with a lock badge when private.
+ *
+ * A chosen cover fills the card on its own. The 2x2 collage is what stands
+ * in when nobody has chosen one -- four thumbnails say more about an
+ * unlabelled folder than the newest one does, but once a cover is picked
+ * that choice is the answer and the other three only dilute it.
+ */
 export function FolderCard({
   folder,
   countLabel,
@@ -28,17 +35,29 @@ export function FolderCard({
       accessibilityRole="button"
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
       <View style={styles.cover}>
-        {slots.map((uri, index) => (
-          <View
-            // Four fixed slots: the position is the identity, so the index is
-            // the right key here
-            key={index}
-            style={styles.slot}>
-            {uri ? (
-              <Image source={{ uri }} style={styles.slotImage} resizeMode="cover" />
-            ) : null}
-          </View>
-        ))}
+        {folder.hasCover && folder.coverUris[0] !== undefined ? (
+          <Image
+            source={{ uri: folder.coverUris[0] }}
+            style={styles.single}
+            resizeMode="cover"
+          />
+        ) : (
+          slots.map((uri, index) => (
+            <View
+              // Four fixed slots: the position is the identity, so the index
+              // is the right key here
+              key={index}
+              style={styles.slot}>
+              {uri ? (
+                <Image
+                  source={{ uri }}
+                  style={styles.slotImage}
+                  resizeMode="cover"
+                />
+              ) : null}
+            </View>
+          ))
+        )}
 
         {folder.locked ? (
           <View style={styles.lock} accessibilityLabel={lockedLabel} accessible>
@@ -79,6 +98,11 @@ const styles = StyleSheet.create({
     width: '49%',
     height: 47,
     backgroundColor: colors.border,
+  },
+  // A chosen cover has the card to itself.
+  single: {
+    width: '100%',
+    height: '100%',
   },
   slotImage: {
     width: '100%',

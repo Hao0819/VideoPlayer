@@ -21,7 +21,11 @@ import { ThumbnailGrid } from '../components/ThumbnailGrid';
 import { useI18n } from '../i18n/I18nProvider';
 import { deleteFolder, renameFolder, setFolderCover } from '../db';
 import { deleteAssets, exportToGallery } from '../services/assetActions';
-import { UNCATEGORISED_ID, loadFolderContents } from '../services/library';
+import {
+  UNCATEGORISED_ID,
+  fillThumbnails,
+  loadFolderContents,
+} from '../services/library';
 import { applyOrder, isReversed, setReversed } from '../services/folderOrder';
 import type { MediaItem } from '../services/mediaLibrary';
 import { MIN_TOUCH, colors, fontSize, radius, spacing } from '../theme';
@@ -58,6 +62,10 @@ export function FolderScreen({ route, navigation }: Props) {
   const [choosingCover, setChoosingCover] = useState(false);
   const [reversed, setReversedState] = useState(false);
   const [busy, setBusy] = useState(false);
+  // True until the folder has been read once. Without it the grid's empty
+  // state is what the screen opens on, so a folder with things in it says
+  // it is empty for as long as the read takes.
+  const [loading, setLoading] = useState(true);
 
   /** Picked asset ids, in the order picked; empty means normal mode. */
   const [selected, setSelected] = useState<readonly string[]>([]);
@@ -120,11 +128,18 @@ export function FolderScreen({ route, navigation }: Props) {
           setVideoCount(next.videoCount);
           setPhotoCount(next.photoCount);
           setFailed(false);
+          setLoading(false);
+          // Any missing video thumbnails are made after the grid is up, and
+          // the folder is read again only if something came of it.
+          return fillThumbnails(folderId).then(made => {
+            if (!cancelled && made) return reload();
+          });
         })
         .catch(() => {
           if (cancelled) return;
           setItems([]);
           setFailed(true);
+          setLoading(false);
         });
       // Coming back from a move, what was picked has left this folder, so
       // the selection is dropped rather than left pointing at absent rows.
@@ -133,7 +148,7 @@ export function FolderScreen({ route, navigation }: Props) {
       return () => {
         cancelled = true;
       };
-    }, [folderId]),
+    }, [folderId, reload]),
   );
 
   /** Keyed by uri, because that is what the grid draws its badges from. */
@@ -390,14 +405,16 @@ export function FolderScreen({ route, navigation }: Props) {
         onLongPressItem={onLongPressItem}
         bottomInset={insets.bottom + (selecting ? 150 : 0)}
         empty={
-          <View style={styles.emptyCard}>
-            <Text style={styles.emptyTitle}>
-              {failed ? t('folder.errorTitle') : t('folder.emptyTitle')}
-            </Text>
-            <Text style={styles.muted}>
-              {failed ? t('folder.errorBody') : t('folder.emptyBody')}
-            </Text>
-          </View>
+          loading ? null : (
+            <View style={styles.emptyCard}>
+              <Text style={styles.emptyTitle}>
+                {failed ? t('folder.errorTitle') : t('folder.emptyTitle')}
+              </Text>
+              <Text style={styles.muted}>
+                {failed ? t('folder.errorBody') : t('folder.emptyBody')}
+              </Text>
+            </View>
+          )
         }
       />
 

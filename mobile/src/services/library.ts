@@ -30,8 +30,13 @@ export type Folder = {
   itemCount: number;
   /** A private folder; opening it requires biometric unlock */
   locked: boolean;
-  /** Up to four thumbnails for the cover collage; empty slots render as blocks */
+  /**
+   * What to draw on the card. One chosen cover, or up to four for the
+   * collage that stands in when nobody has chosen.
+   */
   coverUris: readonly string[];
+  /** Whether a cover was chosen, as opposed to the newest four standing in. */
+  hasCover: boolean;
 };
 
 export type LibrarySnapshot = {
@@ -84,6 +89,7 @@ function toFolder(summary: FolderSummary): Folder {
     itemCount: summary.itemCount,
     locked: summary.isPrivate,
     coverUris: summary.coverPaths.map(toFileUri),
+    hasCover: summary.coverAssetId !== undefined,
   };
 }
 
@@ -118,6 +124,7 @@ export async function loadLibrary(
       itemCount: uncategorised,
       locked: false,
       coverUris: [],
+      hasCover: false,
     });
   }
 
@@ -136,6 +143,24 @@ export async function loadLibrary(
  * in navigation params, so translating it back to "no folder" happens here
  * rather than in every caller.
  */
+/**
+ * Make the thumbnails this folder's videos are still missing.
+ *
+ * Separate from reading the folder, and never awaited before the grid draws.
+ * Decoding a frame takes long enough that a folder of videos sat on its own
+ * empty state for a second first, which read as an empty folder rather than
+ * a slow one.
+ *
+ * Resolves true when something was made, which is the caller's cue to read
+ * the folder again.
+ */
+export async function fillThumbnails(folderId: string): Promise<boolean> {
+  const key = folderId === UNCATEGORISED_ID ? null : folderId;
+  const assets = await listAssets({ folderId: key, limit: 200 });
+  const made = await ensureThumbnails(assets);
+  return made.size > 0;
+}
+
 export async function loadFolderContents(folderId: string): Promise<{
   items: readonly MediaItem[];
   videoCount: number;
@@ -147,20 +172,8 @@ export async function loadFolderContents(folderId: string): Promise<{
     countByTypeInFolder(key),
   ]);
 
-  // Videos imported before thumbnails existed, or whose frame has not been
-  // read yet, get one here. Awaited rather than left running: the grid is
-  // about to draw, and a tile that fills in a moment later looks like a bug.
-  const made = await ensureThumbnails(assets);
-  const withThumbs =
-    made.size === 0
-      ? assets
-      : assets.map(asset => {
-          const path = made.get(asset.id);
-          return path === undefined ? asset : { ...asset, thumbPath: path };
-        });
-
   return {
-    items: withThumbs.map(toMediaItem),
+    items: assets.map(toMediaItem),
     videoCount: counts.videoCount,
     photoCount: counts.photoCount,
   };
