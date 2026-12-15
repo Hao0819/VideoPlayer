@@ -67,9 +67,9 @@ const en = {
   'newFolder.coverUnavailable':
     'Nothing to choose from yet. Import photos first, then set a cover from the folder.',
   'newFolder.privateTitle': 'Make it a private folder',
-  'newFolder.privateHint': 'Fingerprint or face check before it opens',
+  'newFolder.privateHint': "The phone's own check before it opens",
   'newFolder.privateNotice':
-    'The lock itself is not built yet (MVP item 8). The folder is marked private and will ask for a check once it is.',
+    "It asks for whatever this phone is set up to accept: a fingerprint or face if one is enrolled, otherwise the screen PIN, pattern or password. For as long as it is private its contents are left out of the library counts, the recent list and search, whether or not it is open.",
   'newFolder.errorBody': 'Could not save the folder. Nothing was created.',
   'newFolder.create': 'Create',
 
@@ -221,7 +221,7 @@ const en = {
   'player.seek': 'Seek',
   'player.errorTitle': 'Cannot play this video',
   'player.errorBody':
-    'media3 has no decoder for this file on this device. The VLC engine, due in the second half of stage 1, is meant for exactly this case.',
+    'This phone has no decoder for it, so it will not play here. AV1 is the usual reason: this chipset has no hardware support for it. The file itself is undamaged and still exports to the gallery.',
 
   // 8 Photo viewer
 
@@ -229,7 +229,7 @@ const en = {
   'folder.counts': '{videos} videos · {photos} photos',
   'folder.emptyTitle': 'This folder is empty',
   'folder.emptyBody':
-    'Nothing has been filed here yet. The Import tab brings photos and videos in from the gallery once that flow is built (MVP item 7).',
+    'Nothing has been filed here yet. Bring photos and videos in from the Import tab, share them in from the gallery, or move them here from another folder.',
   'folder.errorTitle': 'Could not read this folder',
   'folder.errorBody':
     'The database would not answer. The folder and its files are untouched.',
@@ -244,8 +244,8 @@ const en = {
   'unlock.openAnyway': 'Open it anyway',
 
   // 10 Settings
-  'settings.title': '10 Settings',
-  'settings.desc': 'Security, playback, storage, about.',
+  'settings.title': 'Settings',
+  'settings.desc': 'Language, what has come in lately, and what this app does with your files.',
   'settings.recent': 'Recently added',
   'settings.recentHint': 'Everything imported lately, newest first',
   'recent.title': 'Recently added',
@@ -254,10 +254,9 @@ const en = {
   'settings.languageHint':
     'Applies immediately and is remembered the next time you open the app.',
   'settings.todo': [
-    'Security: biometric lock, app passcode, private folders',
-    'Playback: default decoder, remember speed, subtitle style',
-    'Storage: usage stats, export back to gallery, clear cache',
-    'About: version, VLC LGPL attribution (required before release)',
+    'Storage: how much room the library takes, and clearing thumbnails',
+    'Playback: remember the speed between videos',
+    'About: version number',
     'Prominent warning: uninstalling the app deletes everything in private storage',
   ],
 } as const;
@@ -307,9 +306,9 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'newFolder.coverAction': '选择照片作为封面',
   'newFolder.coverUnavailable': '还没有可选的照片。先导入,再到文件夹里设封面。',
   'newFolder.privateTitle': '设为私密文件夹',
-  'newFolder.privateHint': '打开前需要指纹或面部验证',
+  'newFolder.privateHint': '打开前需要通过手机自己的验证',
   'newFolder.privateNotice':
-    '锁本身还没做(MVP 第 8 项)。文件夹会被标记为私密,等锁做好后才会真的要求验证。',
+    '会按这台手机设置过的方式验证:录了指纹或面部就用那个,否则用锁屏密码、图案或 PIN。只要它还是私密的,里面的内容就不会计入资源库的数量,也不会出现在最近添加和搜索结果里,和有没有打开无关。',
   'newFolder.errorBody': '文件夹没能保存,什么都没有创建。',
   'newFolder.create': '创建',
 
@@ -446,13 +445,13 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'player.seek': '拖动进度',
   'player.errorTitle': '无法播放此视频',
   'player.errorBody':
-    '这台设备上的 media3 没有对应解码器。阶段一后半段接入的 VLC 内核正是为这种情况准备的。',
+    '这台手机没有对应的解码器,所以在这里播不了。最常见的原因是 AV1 —— 这颗芯片没有 AV1 硬件解码。文件本身没有损坏,仍然可以导出到相册。',
 
 
   'folder.counts': '{videos} 个视频 · {photos} 张照片',
   'folder.emptyTitle': '这个文件夹是空的',
   'folder.emptyBody':
-    '还没有任何内容归到这里。等导入流程做好(MVP 第 7 项),就能从「导入」页把相册里的照片和视频搬进来。',
+    '还没有任何内容归到这里。可以从「导入」页搬进来,或者在相册里分享到这个 App,也可以从别的文件夹移过来。',
   'folder.errorTitle': '读不到这个文件夹',
   'folder.errorBody': '数据库没有响应。文件夹和里面的文件都原封不动。',
   'unlock.promptTitle': '验证身份',
@@ -463,8 +462,8 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'unlock.failedCode': '验证没有完成。手机给出的代码是 {code}。',
   'unlock.openAnyway': '直接打开',
 
-  'settings.title': '10 设置',
-  'settings.desc': '安全、播放、存储、关于。',
+  'settings.title': '设置',
+  'settings.desc': '语言、最近导入的内容,以及这个 App 怎么处理你的文件。',
   'settings.recent': '最近添加',
   'settings.recentHint': '最近导入的全部内容,新的在前',
   'recent.title': '最近添加',
@@ -472,10 +471,9 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'settings.language': '语言',
   'settings.languageHint': '立即生效,下次打开 App 时会记住这个选择。',
   'settings.todo': [
-    '安全:生物识别锁开关、App 密码、私密文件夹',
-    '播放:默认解码引擎、倍速记忆、字幕样式',
-    '存储:占用统计、导出回相册、清理缓存',
-    '关于:版本号、VLC 的 LGPL 来源说明(上架必需)',
+    '存储:占用统计,清理缩略图',
+    '播放:记住上次的倍速',
+    '关于:版本号',
     '显著提示:卸载 App 会丢失私有目录内全部文件',
   ],
 };
