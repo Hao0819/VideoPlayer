@@ -119,6 +119,11 @@ dependencies {
     // and takes the process down. It has to be declared explicitly.
     implementation("androidx.exifinterface:exifinterface:1.4.2")
 
+    // BiometricPrompt, for the private-folder lock. ReactActivity is an
+    // AppCompatActivity and so a FragmentActivity, which is what the prompt
+    // needs to attach to.
+    implementation("androidx.biometric:biometric:1.1.0")
+
     if (hermesEnabled.toBoolean()) {
         implementation("com.facebook.react:hermes-android")
     } else {

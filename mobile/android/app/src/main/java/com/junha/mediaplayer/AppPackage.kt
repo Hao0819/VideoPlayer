@@ -14,6 +14,7 @@ class AppPackage : ReactPackage {
       listOf(
           ScreenOrientationModule(reactContext),
           VideoThumbnailModule(reactContext),
+          BiometricModule(reactContext),
       )
 
   override fun createViewManagers(

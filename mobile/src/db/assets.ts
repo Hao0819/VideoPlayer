@@ -153,11 +153,27 @@ export async function setAssetThumb(
   ]);
 }
 
-/** The newest imports across every folder, for "Recently added". */
+/**
+ * Assets outside every private folder.
+ *
+ * The lock is only worth something if the contents stay out of the places
+ * that show things without being asked. "Recently added" is the worst of
+ * those -- it draws the pictures themselves on the library page -- and the
+ * headline counts are the other.
+ *
+ * Uncategorised is not private, so a null folder stays in.
+ */
+const NOT_PRIVATE = `(folder_id IS NULL
+      OR folder_id NOT IN (SELECT id FROM folders WHERE is_private = 1))`;
+
+/** The newest imports outside private folders, for "Recently added". */
 export async function listRecent(limit = 20): Promise<readonly Asset[]> {
   const db = await getDatabase();
   const result = await db.execute(
-    'SELECT * FROM assets ORDER BY imported_at DESC LIMIT ?',
+    `SELECT * FROM assets
+      WHERE ${NOT_PRIVATE}
+      ORDER BY imported_at DESC
+      LIMIT ?`,
     [limit],
   );
   return result.rows.map(toAsset);
@@ -176,7 +192,9 @@ export async function countByType(): Promise<{
 }> {
   const db = await getDatabase();
   const result = await db.execute(
-    'SELECT type, COUNT(*) AS n FROM assets GROUP BY type',
+    `SELECT type, COUNT(*) AS n FROM assets
+      WHERE ${NOT_PRIVATE}
+      GROUP BY type`,
   );
 
   let videoCount = 0;

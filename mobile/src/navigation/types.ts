@@ -19,7 +19,7 @@ export type RootStackParamList = {
   Tabs: NavigatorScreenParams<TabParamList>;
 
   /** 3 Folder contents, multi-select */
-  Folder: { folderId: string; name: string };
+  Folder: { folderId: string; name: string; locked?: boolean };
   /** 9 Private folder unlock; replaces itself with Folder once passed */
   Unlock: { folderId: string; name: string };
   /**

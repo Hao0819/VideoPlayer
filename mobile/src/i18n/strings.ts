@@ -87,6 +87,12 @@ const en = {
   'folder.export': 'Export to gallery',
   'folder.delete': 'Delete',
   'folder.selectAll': 'All',
+  'folder.makePrivate': 'Lock this folder',
+  'folder.makeOpen': 'Remove the lock',
+  'folder.nowPrivate':
+    'Locked. It asks before it opens, and stays off the library page.',
+  'folder.nowOpen': 'Unlocked. It shows on the library page again.',
+  'folder.privateFailed': 'Could not change the lock',
   'folder.reverse': 'Reverse the order',
   'folder.setCover': 'Set folder cover',
   'folder.chooseCover': 'Choose a cover',
@@ -203,17 +209,13 @@ const en = {
   'folder.errorTitle': 'Could not read this folder',
   'folder.errorBody':
     'The database would not answer. The folder and its files are untouched.',
-  'unlock.title': '9 Unlock private folder',
-  'unlock.desc':
-    "Fingerprint or face unlock, with the app passcode as a fallback. On success we replace this screen with the folder, so Back doesn't land here again.",
-  'unlock.todo': [
-    'Wire up biometrics (fingerprint / face)',
-    'Fallback path: app passcode',
-    'Keys live in the Android Keystore',
-    'Limit failed attempts',
-    'Private folder contents stay out of library search',
-  ],
-  'unlock.confirm': 'Unlock → open folder',
+  'unlock.promptTitle': 'Unlock',
+  'unlock.promptSubtitle': 'to open {name}',
+  'unlock.refused': 'Not unlocked. Try again, or go back.',
+  'unlock.unavailable':
+    'This phone has no fingerprint or screen lock set up, so there is nothing to check against.',
+  'unlock.desc': 'This folder is locked. Unlock it to open it.',
+  'unlock.confirm': 'Unlock',
 
   // 10 Settings
   'settings.title': '10 Settings',
@@ -293,6 +295,11 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'folder.export': '导出到相册',
   'folder.delete': '删除',
   'folder.selectAll': '全部',
+  'folder.makePrivate': '加锁',
+  'folder.makeOpen': '取消加锁',
+  'folder.nowPrivate': '已加锁。打开前会验证,内容也不再出现在资源库页。',
+  'folder.nowOpen': '已取消加锁,会重新显示在资源库页。',
+  'folder.privateFailed': '加锁状态没能改成',
   'folder.reverse': '反转顺序',
   'folder.setCover': '设置封面',
   'folder.chooseCover': '选一项作为封面',
@@ -398,17 +405,12 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
     '还没有任何内容归到这里。等导入流程做好(MVP 第 7 项),就能从「导入」页把相册里的照片和视频搬进来。',
   'folder.errorTitle': '读不到这个文件夹',
   'folder.errorBody': '数据库没有响应。文件夹和里面的文件都原封不动。',
-  'unlock.title': '9 私密文件夹验证',
-  'unlock.desc':
-    '指纹或面部解锁,可改用 App 密码。验证通过后会 replace 成文件夹内容,返回时不会退回这一屏。',
-  'unlock.todo': [
-    '接入生物识别(指纹 / 面部)',
-    '降级路径:App 密码',
-    '密钥放 Android Keystore',
-    '验证失败次数限制',
-    '私密文件夹内容不出现在资源库搜索中',
-  ],
-  'unlock.confirm': '验证通过 → 进入文件夹',
+  'unlock.promptTitle': '验证身份',
+  'unlock.promptSubtitle': '以打开「{name}」',
+  'unlock.refused': '没有通过验证。可以再试一次,或者返回。',
+  'unlock.unavailable': '这台手机没有设置指纹或锁屏密码,没有东西可以用来验证。',
+  'unlock.desc': '这个文件夹已加锁,验证后才能打开。',
+  'unlock.confirm': '验证',
 
   'settings.title': '10 设置',
   'settings.desc': '安全、播放、存储、关于。',

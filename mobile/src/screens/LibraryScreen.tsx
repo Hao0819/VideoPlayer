@@ -108,6 +108,7 @@ export function LibraryScreen() {
         navigation.navigate('Folder', {
           folderId: folder.id,
           name: folderName(folder),
+          locked: folder.locked,
         });
       }
     },

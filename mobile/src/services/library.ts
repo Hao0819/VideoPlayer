@@ -88,8 +88,10 @@ function toFolder(summary: FolderSummary): Folder {
     name: summary.name,
     itemCount: summary.itemCount,
     locked: summary.isPrivate,
-    coverUris: summary.coverPaths.map(toFileUri),
-    hasCover: summary.coverAssetId !== undefined,
+    // A locked folder shows no thumbnails at all. The lock badge used to sit
+    // on top of four pictures of what it was meant to be keeping shut.
+    coverUris: summary.isPrivate ? [] : summary.coverPaths.map(toFileUri),
+    hasCover: !summary.isPrivate && summary.coverAssetId !== undefined,
   };
 }
 

@@ -73,6 +73,24 @@ export async function setFolderCover(
  * which the schema arranges with ON DELETE SET NULL rather than this function
  * doing it by hand -- that way it holds however the row is deleted.
  */
+/**
+ * Lock a folder, or unlock it for good.
+ *
+ * Only a flag. The files are in the app's own storage either way and are not
+ * encrypted by this -- what the flag buys is that the folder asks before it
+ * opens, and that its contents stay out of the library page.
+ */
+export async function setFolderPrivate(
+  id: string,
+  isPrivate: boolean,
+): Promise<void> {
+  const db = await getDatabase();
+  await db.execute('UPDATE folders SET is_private = ? WHERE id = ?', [
+    isPrivate ? 1 : 0,
+    id,
+  ]);
+}
+
 export async function deleteFolder(id: string): Promise<void> {
   const db = await getDatabase();
   await db.execute('DELETE FROM folders WHERE id = ?', [id]);

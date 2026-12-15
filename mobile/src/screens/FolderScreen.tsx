@@ -19,7 +19,13 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ActionSheet, type SheetAction } from '../components/ActionSheet';
 import { ThumbnailGrid } from '../components/ThumbnailGrid';
 import { useI18n } from '../i18n/I18nProvider';
-import { deleteFolder, renameFolder, setFolderCover } from '../db';
+import {
+  deleteFolder,
+  renameFolder,
+  setFolderCover,
+  setFolderPrivate,
+} from '../db';
+import { canLock } from '../services/biometric';
 import { deleteAssets, exportToGallery } from '../services/assetActions';
 import {
   UNCATEGORISED_ID,
@@ -61,6 +67,8 @@ export function FolderScreen({ route, navigation }: Props) {
   const [note, setNote] = useState<string | null>(null);
   const [choosingCover, setChoosingCover] = useState(false);
   const [reversed, setReversedState] = useState(false);
+  const [isPrivate, setIsPrivate] = useState(route.params.locked === true);
+  const [lockable, setLockable] = useState(false);
   const [busy, setBusy] = useState(false);
   // True until the folder has been read once. Without it the grid's empty
   // state is what the screen opens on, so a folder with things in it says
@@ -80,6 +88,18 @@ export function FolderScreen({ route, navigation }: Props) {
   // Uncategorised is the absence of a folder row, not a folder: there is
   // nothing to rename and nothing to delete.
   const isRealFolder = folderId !== UNCATEGORISED_ID;
+
+  // Whether this phone can ask at all. Offering to lock a folder that can
+  // then never be opened would be worse than not offering.
+  useEffect(() => {
+    let live = true;
+    canLock().then(value => {
+      if (live) setLockable(value);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
 
   useEffect(() => {
     let live = true;
@@ -277,7 +297,7 @@ export function FolderScreen({ route, navigation }: Props) {
               <Text style={styles.cancel}>{t('folder.selectAll')}</Text>
             </Pressable>
           )
-        : !picking && isRealFolder
+        : !picking
           ? () => (
               <Pressable
                 onPress={() => setMenuOpen(true)}
@@ -367,6 +387,8 @@ export function FolderScreen({ route, navigation }: Props) {
       .finally(() => setBusy(false));
   }, [busy, selected, endSelecting, reload, t]);
 
+  // Reversing is how you read any folder, Uncategorised included. The rest
+  // need a folder row to act on, and Uncategorised is the absence of one.
   const folderActions: SheetAction[] = [
     {
       label: t('folder.reverse'),
@@ -376,31 +398,55 @@ export function FolderScreen({ route, navigation }: Props) {
         toggleReversed();
       },
     },
-    {
-      label: t('folder.setCover'),
-      onPress: () => {
-        setMenuOpen(false);
-        setNote(null);
-        setChoosingCover(true);
+  ];
+
+  if (isRealFolder) {
+    folderActions.push(
+      {
+        label: t('folder.setCover'),
+        onPress: () => {
+          setMenuOpen(false);
+          setNote(null);
+          setChoosingCover(true);
+        },
       },
-    },
-    {
-      label: t('folder.rename'),
-      onPress: () => {
-        setMenuOpen(false);
-        setDraftName(name);
-        setRenaming(true);
+      {
+        label: t('folder.rename'),
+        onPress: () => {
+          setMenuOpen(false);
+          setDraftName(name);
+          setRenaming(true);
+        },
       },
-    },
-    {
+    );
+
+    // Offered only where the phone can actually ask. A lock on a phone with
+    // no fingerprint and no screen lock is a folder nobody can open.
+    if (lockable) {
+      folderActions.push({
+        label: isPrivate ? t('folder.makeOpen') : t('folder.makePrivate'),
+        onPress: () => {
+          setMenuOpen(false);
+          const next = !isPrivate;
+          setFolderPrivate(folderId, next)
+            .then(() => {
+              setIsPrivate(next);
+              setNote(next ? t('folder.nowPrivate') : t('folder.nowOpen'));
+            })
+            .catch(() => setNote(t('folder.privateFailed')));
+        },
+      });
+    }
+
+    folderActions.push({
       label: t('folder.deleteFolder'),
       tone: 'danger',
       onPress: () => {
         setMenuOpen(false);
         setConfirmFolderDelete(true);
       },
-    },
-  ];
+    });
+  }
 
   const header = (
     <View style={styles.header}>

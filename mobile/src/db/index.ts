@@ -23,6 +23,7 @@ export {
   createFolder,
   renameFolder,
   setFolderCover,
+  setFolderPrivate,
   deleteFolder,
   listFolders,
   listFolderSummaries,
