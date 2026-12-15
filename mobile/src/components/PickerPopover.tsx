@@ -121,7 +121,8 @@ export function PickerPopover({
   );
 }
 
-const PANEL_WIDTH = 104;
+// The widest label is 1.75x: five characters at 13sp, about 38dp.
+const PANEL_WIDTH = 72;
 const GAP = 8;
 /** Enough for three rows, so it is still a list if the room is tight. */
 const MIN_PANEL_HEIGHT = 112;
