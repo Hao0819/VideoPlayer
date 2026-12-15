@@ -32,7 +32,8 @@ object SharedMedia {
    * intent is not a media share.
    *
    * The mime type is read per uri from the ContentResolver rather than taken
-   * from intent.type, which is only "image/*" for a multi-item share and so
+   * from intent.type, which is only a wildcard such as image-slash-star for
+   * a multi-item share and so
    * cannot say what any individual file is. The import flow has no other way
    * to tell a photo from a video, or to name the copy it writes.
    */
