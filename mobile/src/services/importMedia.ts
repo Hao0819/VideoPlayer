@@ -1,0 +1,257 @@
+import {
+  DocumentDirectoryPath,
+  copyFile,
+  exists,
+  mkdir,
+  stat,
+  unlink,
+} from '@dr.pogodin/react-native-fs';
+import { CameraRoll } from '@react-native-camera-roll/camera-roll';
+import { insertAsset, newId } from '../db';
+import type { MediaItem } from './mediaLibrary';
+
+/** Where imported files live, under the app's own storage. */
+export const MEDIA_DIR = `${DocumentDirectoryPath}/media`;
+
+/**
+ * Extensions for the formats a phone gallery actually holds.
+ *
+ * Derived from the mime type because there is no file name to take one from:
+ * camera-roll cannot give DISPLAY_NAME without the 'include' entry that
+ * crashes on this device. An unknown type simply gets no extension -- media3
+ * and Fresco both sniff the content, so playback and thumbnails do not depend
+ * on it. It is kept so the files stay legible over adb and so a later "export
+ * to gallery" has something to name them.
+ */
+const EXTENSIONS: Readonly<Record<string, string>> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/gif': 'gif',
+  'image/webp': 'webp',
+  'image/heic': 'heic',
+  'image/heif': 'heif',
+  'image/avif': 'avif',
+  'image/bmp': 'bmp',
+  'video/mp4': 'mp4',
+  'video/quicktime': 'mov',
+  'video/x-matroska': 'mkv',
+  'video/webm': 'webm',
+  'video/3gpp': '3gp',
+  'video/x-msvideo': 'avi',
+  'video/mpeg': 'mpg',
+};
+
+/** Which of the three steps an item is on. */
+export type ImportStage = 'waiting' | 'copying' | 'verifying' | 'done' | 'failed';
+
+export type ImportItemReport = {
+  /** The gallery uri, which identifies the item while it is being imported. */
+  uri: string;
+  fileName: string;
+  size?: number;
+  stage: ImportStage;
+  /** Why it failed, for the row to show. Only set when stage is 'failed'. */
+  error?: string;
+};
+
+export type ImportReport = {
+  items: readonly ImportItemReport[];
+  /** Index of the item being worked on, or -1 once the copying is over. */
+  current: number;
+  /** 'copy' and 'verify' run per item; 'delete' is one request for the lot. */
+  phase: 'copy' | 'delete' | 'finished';
+};
+
+export type ImportOutcome = {
+  imported: number;
+  failed: number;
+  /** True when the run stopped early because the user asked it to. */
+  cancelled: boolean;
+  /** Whether the originals are gone from the gallery. */
+  originalsDeleted: boolean;
+  /**
+   * Set when deletion did not happen even though it was asked for. Declining
+   * the system dialog lands here; it is not an import failure.
+   */
+  deleteNote?: 'declined' | 'unsupported' | 'not-requested';
+};
+
+function fileNameFor(item: MediaItem): string {
+  const ext = item.mimeType ? EXTENSIONS[item.mimeType] : undefined;
+  const base = newId();
+  return ext ? `${base}.${ext}` : base;
+}
+
+/**
+ * Whether the original can be deleted through MediaStore.
+ *
+ * Only a MediaStore uri can go through createDeleteRequest. Gallery items
+ * qualify; something shared in from another app may arrive as that app's
+ * FileProvider uri, which MediaStore cannot touch. Checking the authority
+ * means the user is offered deletion only when it can actually happen.
+ */
+export function canDeleteOriginal(uri: string): boolean {
+  return uri.startsWith('content://media/');
+}
+
+/**
+ * Copy the chosen items into private storage, check each copy, record them,
+ * and only then ask to delete the originals.
+ *
+ * The order is the plan document's and it is the whole point: copy, verify,
+ * then delete. An original is never put up for deletion unless its own copy
+ * was written and measured. A file that fails is cleaned up and skipped, and
+ * the rest still go through.
+ */
+export async function importMedia(options: {
+  items: readonly MediaItem[];
+  targetFolderId: string | null;
+  deleteOriginals: boolean;
+  onProgress?: (report: ImportReport) => void;
+  /**
+   * Asked between items. Cancelling cannot interrupt a copy in progress --
+   * copyFile has no abort -- so the current file finishes and nothing after it
+   * starts. Everything already copied stays imported; that is the point of
+   * recording each item as it completes rather than at the end.
+   */
+  shouldStop?: () => boolean;
+}): Promise<ImportOutcome> {
+  const { items, targetFolderId, deleteOriginals, onProgress, shouldStop } =
+    options;
+
+  const reports: ImportItemReport[] = items.map(item => ({
+    uri: item.uri,
+    fileName: item.filename,
+    size: item.size,
+    stage: 'waiting',
+  }));
+
+  const emit = (current: number, phase: ImportReport['phase']) =>
+    onProgress?.({ items: [...reports], current, phase });
+
+  if (!(await exists(MEDIA_DIR))) {
+    await mkdir(MEDIA_DIR);
+  }
+
+  /** Originals whose copy is on disk, verified and recorded. */
+  const deletable: string[] = [];
+  let imported = 0;
+  let failed = 0;
+
+  let cancelled = false;
+
+  for (let i = 0; i < items.length; i++) {
+    if (shouldStop?.()) {
+      cancelled = true;
+      break;
+    }
+
+    const item = items[i];
+    const report = reports[i];
+    if (!item || !report) continue;
+
+    const destination = `${MEDIA_DIR}/${fileNameFor(item)}`;
+
+    try {
+      report.stage = 'copying';
+      emit(i, 'copy');
+      await copyFile(item.uri, destination);
+
+      report.stage = 'verifying';
+      emit(i, 'copy');
+      const written = await stat(destination);
+
+      // The gallery's reported size is the only reference available, so it is
+      // what the copy is checked against. When the gallery did not report one
+      // the check falls back to "the file exists and is not empty", which is
+      // weaker but still catches a truncated or failed copy.
+      if (written.size === 0) {
+        throw new Error('empty');
+      }
+      if (item.size !== undefined && written.size !== item.size) {
+        throw new Error(`size ${written.size} != ${item.size}`);
+      }
+
+      // Recorded only now. A row claims the file is there, so it is written
+      // once that is known to be true.
+      await insertAsset({
+        type: item.type,
+        fileName: report.fileName,
+        privatePath: destination,
+        size: written.size,
+        durationMs: item.durationMs,
+        folderId: targetFolderId ?? undefined,
+      });
+
+      report.stage = 'done';
+      imported++;
+      if (canDeleteOriginal(item.uri)) {
+        deletable.push(item.uri);
+      }
+    } catch (error) {
+      report.stage = 'failed';
+      report.error = error instanceof Error ? error.message : 'unknown';
+      failed++;
+
+      // Leave nothing half-written behind. A partial file would otherwise sit
+      // in private storage with no row pointing at it, and a retry would hit
+      // the UNIQUE constraint on private_path.
+      try {
+        if (await exists(destination)) {
+          await unlink(destination);
+        }
+      } catch {
+        // Nothing useful to do if even the cleanup fails; the import result
+        // already reports this item as failed.
+      }
+    }
+
+    emit(i, 'copy');
+  }
+
+  // A cancelled run does not go on to ask about deleting originals. The user
+  // stopped the import; taking their photos away would be the opposite of
+  // what they asked for.
+  if (!deleteOriginals || cancelled) {
+    emit(-1, 'finished');
+    return {
+      imported,
+      failed,
+      cancelled,
+      originalsDeleted: false,
+      deleteNote: 'not-requested',
+    };
+  }
+
+  if (deletable.length === 0) {
+    emit(-1, 'finished');
+    return {
+      imported,
+      failed,
+      cancelled,
+      originalsDeleted: false,
+      deleteNote: imported === 0 ? 'not-requested' : 'unsupported',
+    };
+  }
+
+  emit(-1, 'delete');
+  try {
+    // One request for the batch: createDeleteRequest shows a single system
+    // dialog for every uri, rather than one per file.
+    await CameraRoll.deletePhotos(deletable);
+    emit(-1, 'finished');
+    return { imported, failed, cancelled, originalsDeleted: true };
+  } catch {
+    // The user said no in the system dialog, which the native side surfaces as
+    // a rejection. The import itself stands: the copies are in and recorded,
+    // and the originals simply stay where they are.
+    emit(-1, 'finished');
+    return {
+      imported,
+      failed,
+      cancelled,
+      originalsDeleted: false,
+      deleteNote: 'declined',
+    };
+  }
+}

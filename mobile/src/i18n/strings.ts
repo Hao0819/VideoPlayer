@@ -22,6 +22,7 @@ const en = {
   'common.routeParams': 'Route params',
   'common.todo': 'To do',
   'common.cancel': 'Cancel',
+  'common.done': 'Done',
   'common.back': 'Back',
   'common.moreActions': 'More actions',
 
@@ -79,20 +80,12 @@ const en = {
   'moveTo.confirm': 'Move here',
 
   // 5 Pick from gallery
-  'picker.title': '5 Pick from gallery',
   'picker.desc':
     'Choose photos and videos, set the destination folder, toggle “Delete originals after import”.',
-  'picker.todo': [
-    'Multi-select on the grid',
-    'Destination folder picker, can create one inline',
-    'Toggle: delete originals after import',
-  ],
-  'picker.startImport': 'Start import (3 items)',
   'picker.permissionTitle': 'Gallery access needed',
   'picker.permissionBody':
     'To import photos and videos the app has to read your gallery. Nothing leaves the device.',
   'picker.grant': 'Grant access',
-  'picker.deniedTitle': 'Access denied',
   'picker.deniedBody':
     'Without gallery access there is nothing to import. You can turn it on in system settings.',
   'picker.openSettings': 'Open system settings',
@@ -103,30 +96,48 @@ const en = {
   'picker.allowAll': 'Allow all in settings',
   'picker.loading': 'Reading gallery...',
   'picker.empty': 'Nothing found in the gallery.',
-  'picker.loaded': '{count} items loaded',
   'picker.reload': 'Reload',
   'picker.loadingMore': 'Loading more...',
   'picker.allLoaded': 'That is the whole gallery.',
-  'picker.loadGallery': 'Read gallery now',
-  'picker.notLoaded':
-    'Permission is resolved. Nothing has been read from the gallery yet.',
   'picker.errorTitle': 'Could not read the gallery',
+  'picker.title': 'Pick from gallery',
+  'picker.clear': 'Clear',
+  'picker.selectedCount': '{count} selected',
+  'picker.importTo': 'Import into',
+  'picker.chooseFolder': 'Import into',
+  'picker.newFolder': '+ New folder',
+  'picker.deleteTitle': 'Delete the originals from the gallery',
+  'picker.deleteHint':
+    'After the copies are made and checked, Android asks you to confirm',
+  'picker.importNone': 'Pick something to import',
+  'picker.importCount': 'Import {count} items',
+  'importing.title': 'Importing',
+  'importing.finishedTitle': 'Import finished',
+  'importing.keepForeground': 'Keep the app in the foreground until this is done',
+  'importing.progressCount': '{done} of {total} done',
+  'importing.stepCopy': '1 Copy and check',
+  'importing.stepDelete': '2 Delete the originals',
+  'importing.stageWaiting': 'Waiting',
+  'importing.stageCopying': 'Copying',
+  'importing.stageVerifying': 'Checking',
+  'importing.stageDone': 'Done',
+  'importing.stageFailed': 'Failed',
+  'importing.cancel': 'Stop importing',
+  'importing.stopping': 'Stopping after this file...',
+  'importing.deleteNotice':
+    'Once every copy is checked, Android shows its own confirmation before any original is removed. Nothing is deleted without it.',
+  'importing.resultDeleted':
+    '{imported} imported, {failed} failed. The originals have been removed from the gallery.',
+  'importing.resultKept':
+    '{imported} imported, {failed} failed. The originals are still in the gallery.',
+  'importing.resultDeclined':
+    '{imported} imported, {failed} failed. You declined the deletion, so the originals are still in the gallery. The copies are safely in.',
+  'importing.resultUnsupported':
+    '{imported} imported, {failed} failed. These originals are not gallery items, so Android cannot delete them on request; they are untouched.',
+  'importing.resultCancelled':
+    'Stopped. {imported} were imported before you stopped and are in the library; nothing was deleted.',
 
   // 6 Import in progress
-  'importing.title': '6 Importing',
-  'importing.desc':
-    'Copy → verify → delete originals, with per-item progress. The core flow of the whole project.',
-  'importing.todo': [
-    'Copy into context.filesDir, progress per item',
-    'Compare size or hash to confirm the copy is complete',
-    'Only request deletion after verification: MediaStore.createDeleteRequest()',
-    'Foreground service dataSync + FOREGROUND_SERVICE_DATA_SYNC so Android will not kill it',
-    'Android 15 caps dataSync at 6 cumulative hours — chunk large batches',
-    'Never delete originals if the copy was interrupted or failed verification',
-    'Handle the user declining the system delete dialog',
-    'Pre-check free storage space',
-  ],
-  'importing.done': 'Done → back to Library',
 
   // 7 Video playback
   'player.untitled': 'Untitled',
@@ -193,6 +204,7 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'common.routeParams': '路由参数',
   'common.todo': '待实现',
   'common.cancel': '取消',
+  'common.done': '完成',
   'common.back': '返回',
   'common.moreActions': '更多操作',
 
@@ -243,19 +255,11 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   ],
   'moveTo.confirm': '移动到这里',
 
-  'picker.title': '5 从相册选择',
   'picker.desc': '选照片和视频,指定导入的文件夹,开关「导入后删除相册原件」。',
-  'picker.todo': [
-    '网格多选',
-    '目标文件夹选择器,可直接新建',
-    '「导入后删除相册原件」开关',
-  ],
-  'picker.startImport': '开始导入(3 项)',
   'picker.permissionTitle': '需要相册权限',
   'picker.permissionBody':
     '要导入照片和视频,App 需要读取你的相册。所有内容都不会离开这台设备。',
   'picker.grant': '授予权限',
-  'picker.deniedTitle': '权限被拒绝',
   'picker.deniedBody': '没有相册权限就没有可导入的内容。可以到系统设置里打开。',
   'picker.openSettings': '打开系统设置',
   'picker.partialTitle': '只能看到你选中的部分',
@@ -265,28 +269,44 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'picker.allowAll': '到设置里允许全部',
   'picker.loading': '正在读取相册…',
   'picker.empty': '相册里没有内容。',
-  'picker.loaded': '已加载 {count} 项',
   'picker.reload': '重新加载',
   'picker.loadingMore': '正在加载更多…',
   'picker.allLoaded': '相册已经到底了。',
-  'picker.loadGallery': '现在读取相册',
-  'picker.notLoaded': '权限已确认。还没有读取相册内容。',
   'picker.errorTitle': '读取相册失败',
+  'picker.title': '从相册选择',
+  'picker.clear': '清空',
+  'picker.selectedCount': '已选 {count} 项',
+  'picker.importTo': '导入到',
+  'picker.chooseFolder': '导入到',
+  'picker.newFolder': '+ 新建文件夹',
+  'picker.deleteTitle': '导入后从相册删除原件',
+  'picker.deleteHint': '复制并校验完成后,系统会请你确认',
+  'picker.importNone': '先选择要导入的内容',
+  'picker.importCount': '导入 {count} 项',
+  'importing.title': '正在导入',
+  'importing.finishedTitle': '导入结束',
+  'importing.keepForeground': '完成之前请保持 App 在前台',
+  'importing.progressCount': '已完成 {done} / {total}',
+  'importing.stepCopy': '1 复制并校验',
+  'importing.stepDelete': '2 删除相册原件',
+  'importing.stageWaiting': '等待中',
+  'importing.stageCopying': '复制中',
+  'importing.stageVerifying': '校验中',
+  'importing.stageDone': '完成',
+  'importing.stageFailed': '失败',
+  'importing.cancel': '停止导入',
+  'importing.stopping': '当前文件结束后停止…',
+  'importing.deleteNotice':
+    '每一份复制都校验通过后,系统会弹出它自己的确认框,才会删除原件。没有这一步,什么都不会被删。',
+  'importing.resultDeleted': '成功 {imported} 项,失败 {failed} 项。相册原件已删除。',
+  'importing.resultKept': '成功 {imported} 项,失败 {failed} 项。相册原件仍在。',
+  'importing.resultDeclined':
+    '成功 {imported} 项,失败 {failed} 项。你拒绝了删除,相册原件仍在,复制的副本已经安全入库。',
+  'importing.resultUnsupported':
+    '成功 {imported} 项,失败 {failed} 项。这些原件不是相册项目,系统无法按请求删除,它们原封不动。',
+  'importing.resultCancelled':
+    '已停止。停止前成功导入 {imported} 项,已经在资源库里;没有删除任何东西。',
 
-  'importing.title': '6 导入搬运中',
-  'importing.desc':
-    '复制 → 校验 → 删除原件,逐项进度。整个项目的核心流程。',
-  'importing.todo': [
-    '复制到 context.filesDir,显示每项进度',
-    '比对大小或哈希,校验复制完整',
-    '校验通过才请求删除:MediaStore.createDeleteRequest()',
-    '前台服务 dataSync + FOREGROUND_SERVICE_DATA_SYNC,防后台被杀',
-    'Android 15 对 dataSync 有累计 6 小时上限,大批量要分段',
-    '中断或校验失败时绝不删除原件',
-    '处理用户拒绝系统删除确认框',
-    '存储空间不足的预检',
-  ],
-  'importing.done': '完成 → 回到资源库',
 
   'player.untitled': '未命名',
   'player.speed': '倍速',

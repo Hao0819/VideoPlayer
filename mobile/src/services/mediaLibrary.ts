@@ -8,6 +8,15 @@ export type MediaItem = {
   /** The gallery uri; the identity of an item until it is imported */
   uri: string;
   type: 'photo' | 'video';
+  /**
+   * The MediaStore mime type, e.g. image/jpeg.
+   *
+   * Free: camera-roll always puts it on the node, with no 'include' entry and
+   * so none of the risk that list carries. It is kept because the import flow
+   * has no other way to name a file -- there is no DISPLAY_NAME and therefore
+   * no extension -- and an extension can be derived from it.
+   */
+  mimeType?: string;
   filename: string;
   /** Size in pixels. May be 0, since imageSize is skipped as well */
   width: number;
@@ -95,6 +104,7 @@ export async function loadMedia(options?: {
     return {
       uri: image.uri,
       type: isVideo(node.type) ? 'video' : 'photo',
+      mimeType: node.type ?? undefined,
       // filename is always null (see the include comment above), so this
       // degrades to the media id at the end of the content uri. The real name
       // needs a MediaStore DISPLAY_NAME query, which we will write when the

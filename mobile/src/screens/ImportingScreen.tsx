@@ -1,28 +1,405 @@
-import React from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  FlatList,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type ListRenderItemInfo,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { ScreenScaffold } from '../components/ScreenScaffold';
 import { useI18n } from '../i18n/I18nProvider';
+import {
+  importMedia,
+  type ImportItemReport,
+  type ImportOutcome,
+  type ImportReport,
+} from '../services/importMedia';
+import { colors, fontSize, radius, spacing } from '../theme';
 import type { RootStackParamList } from '../navigation/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Importing'>;
 
+/** Bytes as a short human figure. */
+function formatBytes(bytes: number): string {
+  if (bytes >= 1024 * 1024 * 1024) {
+    return `${(bytes / 1024 / 1024 / 1024).toFixed(1)} GB`;
+  }
+  if (bytes >= 1024 * 1024) {
+    return `${Math.round(bytes / 1024 / 1024)} MB`;
+  }
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+/**
+ * 6 Import in progress.
+ *
+ * Runs the copy / verify / delete pipeline and reports it. The run starts once
+ * and is tied to this screen being mounted, so the effect deliberately has no
+ * dependency on the params: re-running it would copy everything twice.
+ *
+ * Per-item percentages are not shown, because there are none to show --
+ * copyFile reports nothing while a file is in flight. Each row states which
+ * step it is on instead. The bar at the top counts finished items, which is a
+ * real measure.
+ */
 export function ImportingScreen({ route, navigation }: Props) {
-  const { t, tl } = useI18n();
+  const insets = useSafeAreaInsets();
+  const { items, targetFolderId, deleteOriginals } = route.params;
+  const { t } = useI18n();
+
+  const [report, setReport] = useState<ImportReport>({
+    items: items.map(item => ({
+      uri: item.uri,
+      fileName: item.filename,
+      size: item.size,
+      stage: 'waiting' as const,
+    })),
+    current: 0,
+    phase: 'copy',
+  });
+  const [outcome, setOutcome] = useState<ImportOutcome | null>(null);
+
+  // Read inside the pipeline between items; a ref so flipping it does not
+  // restart the effect that owns the run.
+  const stopRequested = useRef(false);
+
+  useEffect(() => {
+    let mounted = true;
+    importMedia({
+      items,
+      targetFolderId,
+      deleteOriginals,
+      shouldStop: () => stopRequested.current,
+      onProgress: next => {
+        if (mounted) setReport(next);
+      },
+    })
+      .then(result => {
+        if (mounted) setOutcome(result);
+      })
+      .catch(() => {
+        if (mounted) {
+          setOutcome({
+            imported: 0,
+            failed: items.length,
+            cancelled: false,
+            originalsDeleted: false,
+          });
+        }
+      });
+    return () => {
+      mounted = false;
+    };
+    // Intentionally runs once. The params are fixed for this screen, and a
+    // re-run would import everything a second time.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const done = report.items.filter(
+    item => item.stage === 'done' || item.stage === 'failed',
+  ).length;
+  const totalBytes = items.reduce((sum, item) => sum + (item.size ?? 0), 0);
+  const progress = items.length > 0 ? done / items.length : 0;
+
+  const onCancel = useCallback(() => {
+    stopRequested.current = true;
+  }, []);
+
+  const renderRow = useCallback(
+    ({ item, index }: ListRenderItemInfo<ImportItemReport>) => {
+      const source = items[index];
+      const right =
+        item.stage === 'done'
+          ? t('importing.stageDone')
+          : item.stage === 'failed'
+            ? t('importing.stageFailed')
+            : item.stage === 'copying'
+              ? t('importing.stageCopying')
+              : item.stage === 'verifying'
+                ? t('importing.stageVerifying')
+                : t('importing.stageWaiting');
+
+      return (
+        <View style={styles.row}>
+          {source ? (
+            <Image source={{ uri: source.uri }} style={styles.rowThumb} />
+          ) : (
+            <View style={styles.rowThumb} />
+          )}
+          <View style={styles.rowText}>
+            <Text style={styles.rowName} numberOfLines={1}>
+              {item.fileName}
+            </Text>
+            <Text style={styles.rowMeta}>
+              {item.stage === 'failed' && item.error
+                ? item.error
+                : item.size !== undefined
+                  ? formatBytes(item.size)
+                  : ''}
+            </Text>
+          </View>
+          <Text
+            style={[
+              styles.rowRight,
+              item.stage === 'done' && styles.rowDone,
+              item.stage === 'failed' && styles.rowFailed,
+            ]}>
+            {right}
+          </Text>
+        </View>
+      );
+    },
+    [items, t],
+  );
+
+  const header = (
+    <View>
+      <View style={styles.titleBlock}>
+        <Text style={styles.title}>
+          {outcome ? t('importing.finishedTitle') : t('importing.title')}
+        </Text>
+        <Text style={styles.subtitle}>{t('importing.keepForeground')}</Text>
+      </View>
+
+      <View style={styles.card}>
+        <View style={styles.cardTop}>
+          <Text style={styles.cardCount}>
+            {t('importing.progressCount', {
+              done: String(done),
+              total: String(items.length),
+            })}
+          </Text>
+          {totalBytes > 0 ? (
+            <Text style={styles.cardBytes}>{formatBytes(totalBytes)}</Text>
+          ) : null}
+        </View>
+        <View style={styles.track}>
+          <View style={[styles.trackFill, { width: `${progress * 100}%` }]} />
+        </View>
+        <View style={styles.steps}>
+          <Text
+            style={[
+              styles.step,
+              report.phase === 'copy' && styles.stepActive,
+            ]}>
+            {t('importing.stepCopy')}
+          </Text>
+          <Text
+            style={[
+              styles.step,
+              report.phase === 'delete' && styles.stepActive,
+            ]}>
+            {t('importing.stepDelete')}
+          </Text>
+        </View>
+      </View>
+    </View>
+  );
+
+  const footer = (
+    <View>
+      <View style={styles.notice}>
+        <Text style={styles.noticeText}>
+          {outcome
+            ? t(
+                outcome.cancelled
+                  ? 'importing.resultCancelled'
+                  : outcome.deleteNote === 'declined'
+                    ? 'importing.resultDeclined'
+                    : outcome.deleteNote === 'unsupported'
+                      ? 'importing.resultUnsupported'
+                      : outcome.originalsDeleted
+                        ? 'importing.resultDeleted'
+                        : 'importing.resultKept',
+                {
+                  imported: String(outcome.imported),
+                  failed: String(outcome.failed),
+                },
+              )
+            : t('importing.deleteNotice')}
+        </Text>
+      </View>
+
+      <Pressable
+        onPress={outcome ? navigation.goBack : onCancel}
+        style={[styles.button, outcome ? styles.buttonDone : styles.buttonCancel]}
+        accessibilityRole="button">
+        <Text style={outcome ? styles.buttonDoneLabel : styles.buttonCancelLabel}>
+          {outcome
+            ? t('common.done')
+            : stopRequested.current
+              ? t('importing.stopping')
+              : t('importing.cancel')}
+        </Text>
+      </Pressable>
+    </View>
+  );
 
   return (
-    <ScreenScaffold
-      bottomInset
-      title={t('importing.title')}
-      description={t('importing.desc')}
-      params={route.params}
-      todo={tl('importing.todo')}
-      actions={[
-        {
-          label: t('importing.done'),
-          tone: 'accent',
-          onPress: () => navigation.popTo('Tabs', { screen: 'Library' }),
-        },
-      ]}
-    />
+    <ScrollView
+      style={[styles.root, { paddingTop: insets.top }]}
+      contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xl }}>
+      {header}
+      <FlatList
+        data={report.items as ImportItemReport[]}
+        keyExtractor={item => item.uri}
+        renderItem={renderRow}
+        scrollEnabled={false}
+        style={styles.list}
+      />
+      {footer}
+    </ScrollView>
   );
 }
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  titleBlock: {
+    paddingTop: spacing.lg,
+    paddingHorizontal: 20,
+  },
+  title: {
+    color: colors.textPrimary,
+    fontSize: fontSize.display,
+    lineHeight: 34,
+    fontWeight: '700',
+  },
+  subtitle: {
+    marginTop: spacing.xs,
+    color: colors.textSecondary,
+    fontSize: fontSize.label,
+    lineHeight: 18,
+  },
+  card: {
+    margin: spacing.lg,
+    marginHorizontal: 20,
+    padding: spacing.lg,
+    borderRadius: radius.card,
+    backgroundColor: colors.card,
+  },
+  cardTop: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+  },
+  cardCount: {
+    color: colors.textPrimary,
+    fontSize: fontSize.body,
+    fontWeight: '600',
+  },
+  cardBytes: {
+    color: colors.textSecondary,
+    fontSize: fontSize.label,
+  },
+  track: {
+    marginTop: 10,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.border,
+  },
+  trackFill: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.accent,
+  },
+  steps: {
+    marginTop: 14,
+    flexDirection: 'row',
+    gap: spacing.lg,
+  },
+  step: {
+    color: colors.textSecondary,
+    fontSize: fontSize.meta,
+  },
+  stepActive: {
+    color: colors.accent,
+    fontWeight: '600',
+  },
+  list: {
+    marginHorizontal: 20,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    minHeight: 60,
+    borderBottomWidth: 1,
+    borderBottomColor: '#1E2229',
+  },
+  rowThumb: {
+    width: 44,
+    height: 44,
+    borderRadius: 8,
+    backgroundColor: colors.card,
+  },
+  rowText: {
+    flex: 1,
+    minWidth: 0,
+  },
+  rowName: {
+    color: colors.textPrimary,
+    fontSize: fontSize.chip,
+    fontWeight: '500',
+  },
+  rowMeta: {
+    marginTop: 2,
+    color: colors.textSecondary,
+    fontSize: fontSize.meta,
+    lineHeight: 16,
+  },
+  rowRight: {
+    color: colors.textSecondary,
+    fontSize: fontSize.label,
+    fontWeight: '500',
+  },
+  rowDone: {
+    color: colors.accent,
+  },
+  rowFailed: {
+    color: colors.danger,
+  },
+  notice: {
+    margin: spacing.lg,
+    marginHorizontal: 20,
+    padding: spacing.md,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    backgroundColor: colors.card,
+  },
+  noticeText: {
+    color: colors.textSecondary,
+    fontSize: fontSize.label,
+    lineHeight: 20,
+  },
+  button: {
+    marginHorizontal: 20,
+    height: 48,
+    borderRadius: radius.button,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  buttonCancel: {
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  buttonCancelLabel: {
+    color: colors.textPrimary,
+    fontSize: 16,
+    fontWeight: '500',
+  },
+  buttonDone: {
+    backgroundColor: colors.accent,
+  },
+  buttonDoneLabel: {
+    color: colors.onAccent,
+    fontSize: 16,
+    fontWeight: '600',
+  },
+});

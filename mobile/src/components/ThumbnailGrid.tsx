@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import {
   FlatList,
   Image,
@@ -11,8 +11,6 @@ import {
 import { formatDuration, type MediaItem } from '../services/mediaLibrary';
 import { colors, fontSize, radius, spacing } from '../theme';
 
-const COLUMNS = 3;
-
 /**
  * A virtualised thumbnail grid that fills the screen.
  *
@@ -20,6 +18,9 @@ const COLUMNS = 3;
  * mounting them all freezes the app. Page header content goes through
  * ListHeaderComponent, so it scrolls with the grid without nesting a list
  * inside a ScrollView.
+ *
+ * The column count is a prop because the design uses three in a folder and
+ * four in the picker, where tiles are only being chosen rather than looked at.
  */
 export function ThumbnailGrid({
   items,
@@ -29,6 +30,8 @@ export function ThumbnailGrid({
   onPressItem,
   onEndReached,
   bottomInset = 0,
+  columns = 3,
+  selection,
 }: {
   items: readonly MediaItem[];
   header?: React.ReactElement | null;
@@ -37,23 +40,55 @@ export function ThumbnailGrid({
   onPressItem?: (item: MediaItem) => void;
   onEndReached?: () => void;
   bottomInset?: number;
+  columns?: number;
+  /**
+   * Which items are picked, by uri, mapped to their 1-based position in the
+   * selection. The design numbers the badges, so the order the user chose in
+   * has to survive -- a plain set of uris would lose it.
+   */
+  selection?: ReadonlyMap<string, number>;
 }) {
+  // flex: 1/columns is what makes a FlatList row divide evenly, and the gap
+  // between cells comes from columnWrapperStyle rather than a margin, so the
+  // outer edges stay flush with the content padding.
+  const sizing = useMemo(
+    () => StyleSheet.create({ cell: { flex: 1 / columns } }),
+    [columns],
+  );
+
   const renderItem = useCallback(
-    ({ item }: ListRenderItemInfo<MediaItem>) => (
-      <Pressable
-        style={styles.cell}
-        accessibilityRole="imagebutton"
-        accessibilityLabel={item.filename}
-        onPress={onPressItem ? () => onPressItem(item) : undefined}>
-        <Image source={{ uri: item.uri }} style={styles.thumb} resizeMode="cover" />
-        {item.type === 'video' && item.durationMs !== undefined ? (
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>{formatDuration(item.durationMs)}</Text>
-          </View>
-        ) : null}
-      </Pressable>
-    ),
-    [onPressItem],
+    ({ item }: ListRenderItemInfo<MediaItem>) => {
+      const picked = selection?.get(item.uri);
+      return (
+        <Pressable
+          style={[styles.cell, sizing.cell, picked !== undefined && styles.picked]}
+          accessibilityRole={selection ? 'checkbox' : 'imagebutton'}
+          accessibilityState={
+            selection ? { checked: picked !== undefined } : undefined
+          }
+          accessibilityLabel={item.filename}
+          onPress={onPressItem ? () => onPressItem(item) : undefined}>
+          <Image
+            source={{ uri: item.uri }}
+            style={styles.thumb}
+            resizeMode="cover"
+          />
+          {item.type === 'video' && item.durationMs !== undefined ? (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>
+                {formatDuration(item.durationMs)}
+              </Text>
+            </View>
+          ) : null}
+          {picked !== undefined ? (
+            <View style={styles.order}>
+              <Text style={styles.orderText}>{picked}</Text>
+            </View>
+          ) : null}
+        </Pressable>
+      );
+    },
+    [onPressItem, selection, sizing],
   );
 
   return (
@@ -61,7 +96,10 @@ export function ThumbnailGrid({
       data={items as MediaItem[]}
       keyExtractor={item => item.uri}
       renderItem={renderItem}
-      numColumns={COLUMNS}
+      numColumns={columns}
+      // numColumns is baked into the list's layout, so React Navigation has to
+      // rebuild the list rather than re-measure it when the count changes.
+      key={`cols-${columns}`}
       // RN's types take an Element or undefined here, but not null
       ListHeaderComponent={header ?? undefined}
       ListFooterComponent={footer ?? undefined}
@@ -87,11 +125,14 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   cell: {
-    flex: 1 / COLUMNS,
     aspectRatio: 1,
     borderRadius: radius.button - 6,
     overflow: 'hidden',
     backgroundColor: colors.card,
+  },
+  picked: {
+    borderWidth: 3,
+    borderColor: colors.accent,
   },
   thumb: {
     width: '100%',
@@ -109,6 +150,24 @@ const styles = StyleSheet.create({
   badgeText: {
     color: colors.textPrimary,
     fontSize: fontSize.caption,
+    fontVariant: ['tabular-nums'],
+  },
+  order: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    minWidth: 22,
+    height: 22,
+    paddingHorizontal: 4,
+    borderRadius: 11,
+    backgroundColor: colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  orderText: {
+    color: colors.onAccent,
+    fontSize: fontSize.meta,
+    fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
 });
