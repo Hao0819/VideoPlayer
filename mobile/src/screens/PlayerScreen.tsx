@@ -37,8 +37,8 @@ import type { RootStackParamList } from '../navigation/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Player'>;
 
-/** The speeds the sheet offers. */
-const RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 3] as const;
+/** The speeds the picker offers. */
+const RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const;
 
 /** How long the controls stay up after a tap, while playing. */
 const CONTROLS_TIMEOUT_MS = 3000;
@@ -341,8 +341,8 @@ export function PlayerScreen({ route, navigation }: Props) {
   // Measured when the button is pressed, not when it is laid out: the row
   // rides in a list header, so its position on screen moves with the scroll.
   const openSpeed = useCallback(() => {
-    speedButtonRef.current?.measureInWindow((x, y, width) => {
-      setSpeedAnchor({ x, y, width });
+    speedButtonRef.current?.measureInWindow((x, y, width, height) => {
+      setSpeedAnchor({ x, y, width, height });
       setSpeedOpen(true);
     });
   }, []);

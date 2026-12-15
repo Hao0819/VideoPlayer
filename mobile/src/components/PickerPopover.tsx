@@ -7,6 +7,7 @@ import {
   Text,
   useWindowDimensions,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fontSize, radius, spacing } from '../theme';
 
 export type PopoverOption = {
@@ -15,8 +16,8 @@ export type PopoverOption = {
   onPress: () => void;
 };
 
-/** Where the popover should point, in window coordinates. */
-export type Anchor = { x: number; y: number; width: number };
+/** The button the popover belongs to, in window coordinates. */
+export type Anchor = { x: number; y: number; width: number; height: number };
 
 type Props = {
   visible: boolean;
@@ -45,12 +46,34 @@ export function PickerPopover({
   accessibilityLabel,
 }: Props) {
   const { height, width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
 
   if (anchor === null) return null;
 
-  // Sit on top of the anchor, and keep clear of the right edge when the
-  // anchor is near it.
+  // Keep clear of the right edge when the anchor is near it.
   const left = Math.min(anchor.x, width - PANEL_WIDTH - spacing.md);
+
+  /*
+   * Open on whichever side of the button has the room, and never ask for
+   * more height than that side has.
+   *
+   * It used to always open upwards, which is right in full screen, where the
+   * controls are at the foot of the display. Upright the video sits at the
+   * top of the screen and there is barely any room above its controls, so
+   * the top of the list was cut off by the top of the screen -- and the list
+   * scrolled, so nothing showed that the first value was up there at all.
+   */
+  const spaceAbove = anchor.y - insets.top - GAP;
+  const spaceBelow =
+    height - (anchor.y + anchor.height) - insets.bottom - GAP;
+  const below = spaceBelow > spaceAbove;
+  const maxHeight = Math.max(
+    MIN_PANEL_HEIGHT,
+    Math.min(MAX_PANEL_HEIGHT, below ? spaceBelow : spaceAbove),
+  );
+  const placement = below
+    ? { top: anchor.y + anchor.height + GAP }
+    : { bottom: height - anchor.y + GAP };
 
   return (
     <Modal
@@ -68,7 +91,8 @@ export function PickerPopover({
           onPress={() => {}}
           style={[
             styles.panel,
-            { left: Math.max(spacing.md, left), bottom: height - anchor.y + 8 },
+            { left: Math.max(spacing.md, left), maxHeight },
+            placement,
           ]}>
           <ScrollView
             bounces={false}
@@ -97,7 +121,11 @@ export function PickerPopover({
   );
 }
 
-const PANEL_WIDTH = 112;
+const PANEL_WIDTH = 104;
+const GAP = 8;
+/** Enough for three rows, so it is still a list if the room is tight. */
+const MIN_PANEL_HEIGHT = 112;
+const MAX_PANEL_HEIGHT = 320;
 
 const styles = StyleSheet.create({
   scrim: {
@@ -107,9 +135,6 @@ const styles = StyleSheet.create({
   panel: {
     position: 'absolute',
     width: PANEL_WIDTH,
-    // Tall enough for a short list to show whole, short enough that a longer
-    // one scrolls rather than running off the top of the screen.
-    maxHeight: 320,
     paddingVertical: spacing.xs,
     borderRadius: radius.card,
     backgroundColor: colors.card,
@@ -120,8 +145,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xs,
   },
   row: {
-    height: 40,
-    borderRadius: 10,
+    height: 34,
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -130,7 +155,7 @@ const styles = StyleSheet.create({
   },
   label: {
     color: colors.textSecondary,
-    fontSize: fontSize.body,
+    fontSize: fontSize.label,
   },
   labelSelected: {
     color: colors.textPrimary,
