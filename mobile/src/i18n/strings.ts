@@ -220,6 +220,10 @@ const en = {
   'unlock.promptTitle': 'Unlock',
   'unlock.promptSubtitle': 'to open {name}',
   'unlock.refused': 'Not unlocked. Try again, or go back.',
+  'unlock.lockout':
+    'Too many tries. The phone is holding this shut for a while; try again shortly.',
+  'unlock.failedCode':
+    'The check did not finish. The phone reported code {code}.',
   'unlock.unavailable':
     'This phone has no fingerprint and no screen lock, so there is nothing to check you against. You can open the folder and take its lock off from the menu inside.',
   'unlock.openAnyway': 'Open it anyway',
@@ -424,6 +428,8 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'unlock.promptTitle': '验证身份',
   'unlock.promptSubtitle': '以打开「{name}」',
   'unlock.refused': '没有通过验证。可以再试一次,或者返回。',
+  'unlock.lockout': '试的次数太多,手机暂时锁住了验证。过一会儿再试。',
+  'unlock.failedCode': '验证没有完成。手机给出的代码是 {code}。',
   'unlock.unavailable':
     '这台手机没有指纹,也没有锁屏密码,没有东西可以用来验证你的身份。可以直接打开,然后在里面的菜单取消加锁。',
   'unlock.openAnyway': '直接打开',

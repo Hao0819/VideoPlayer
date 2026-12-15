@@ -118,7 +118,14 @@ class BiometricModule(context: ReactApplicationContext) :
   }
 
   /**
-   * Ask. Resolves true only when the user proved who they are.
+   * Ask. Resolves "ok", or "err:N" carrying the code Android gave.
+   *
+   * It used to answer a bare boolean, which made every way of not getting in
+   * the same thing. They are not: backing out is the user's decision, being
+   * locked out after too many tries is worth saying, and ERROR_CANCELED is
+   * the system taking the prompt away because the app stopped -- which is
+   * what happens while the device-credential screen is up, and is no verdict
+   * on the user at all.
    *
    * A wrong finger does not settle this: onAuthenticationFailed leaves the
    * prompt open for another try, and a promise settles once, so answering
@@ -133,7 +140,7 @@ class BiometricModule(context: ReactApplicationContext) :
   ) {
     val activity = reactApplicationContext.currentActivity as? FragmentActivity
     if (activity == null) {
-      promise.resolve(false)
+      promise.resolve("err:0")
       return
     }
 
@@ -143,7 +150,7 @@ class BiometricModule(context: ReactApplicationContext) :
       try {
         val authenticators = resolve(BiometricManager.from(activity))
         if (authenticators == null) {
-          promise.resolve(false)
+          promise.resolve("err:0")
           return@runOnUiThread
         }
 
@@ -152,13 +159,13 @@ class BiometricModule(context: ReactApplicationContext) :
               override fun onAuthenticationSucceeded(
                   result: BiometricPrompt.AuthenticationResult
               ) {
-                if (settled.compareAndSet(false, true)) promise.resolve(true)
+                if (settled.compareAndSet(false, true)) promise.resolve("ok")
               }
 
               override fun onAuthenticationError(code: Int, message: CharSequence) {
-                // Cancelled, backed out, or locked out after too many tries.
-                // All of them mean the same thing here: not opened.
-                if (settled.compareAndSet(false, true)) promise.resolve(false)
+                if (settled.compareAndSet(false, true)) {
+                  promise.resolve("err:$code")
+                }
               }
             }
 
@@ -184,7 +191,7 @@ class BiometricModule(context: ReactApplicationContext) :
 
         prompt.authenticate(builder.build())
       } catch (e: Exception) {
-        if (settled.compareAndSet(false, true)) promise.resolve(false)
+        if (settled.compareAndSet(false, true)) promise.resolve("err:0")
       }
     }
   }

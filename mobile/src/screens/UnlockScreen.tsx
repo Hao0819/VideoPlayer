@@ -26,7 +26,7 @@ export function UnlockScreen({ route, navigation }: Props) {
   const { t } = useI18n();
 
   const [asking, setAsking] = useState(false);
-  const [refused, setRefused] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const [unavailable, setUnavailable] = useState(false);
 
   // The prompt is asked for once on arrival. Without this guard React's
@@ -53,7 +53,7 @@ export function UnlockScreen({ route, navigation }: Props) {
   const ask = useCallback(async () => {
     if (asking) return;
     setAsking(true);
-    setRefused(false);
+    setProblem(null);
 
     if ((await lockStatus()) !== 'ok') {
       setUnavailable(true);
@@ -61,23 +61,37 @@ export function UnlockScreen({ route, navigation }: Props) {
       return;
     }
 
-    const ok = await authenticate(
+    const outcome = await authenticate(
       t('unlock.promptTitle'),
       t('unlock.promptSubtitle', { name }),
       t('common.cancel'),
     );
     setAsking(false);
-    if (ok) {
+
+    if (outcome === 'ok') {
       navigation.replace('Folder', { folderId, name, locked: true });
-    } else {
-      setRefused(true);
+      return;
     }
+
+    // 'interrupted' says the system withdrew the prompt because the app
+    // stopped, which is what the device-credential screen does on its way
+    // up. Calling that a failed check would accuse the user of something
+    // they did not do, so the screen just waits, unchanged.
+    setProblem(
+      outcome === 'interrupted'
+        ? null
+        : outcome === 'refused'
+          ? t('unlock.refused')
+          : outcome === 'lockout'
+            ? t('unlock.lockout')
+            : t('unlock.failedCode', { code: String(outcome.failed) }),
+    );
   }, [asking, folderId, name, navigation, t]);
 
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    ask().catch(() => setRefused(true));
+    ask().catch(() => setProblem(t('unlock.refused')));
     // Once, on arrival. ask changes with the state it sets, and depending on
     // it here would re-ask the moment the first answer came back.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -97,9 +111,7 @@ export function UnlockScreen({ route, navigation }: Props) {
         <Text style={styles.body}>
           {unavailable
             ? t('unlock.unavailable')
-            : refused
-              ? t('unlock.refused')
-              : t('unlock.desc')}
+            : (problem ?? t('unlock.desc'))}
         </Text>
       </View>
 

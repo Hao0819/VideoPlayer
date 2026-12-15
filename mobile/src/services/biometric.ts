@@ -24,8 +24,34 @@ type BiometricNative = {
     title: string,
     subtitle: string,
     cancelLabel: string,
-  ): Promise<boolean>;
+  ): Promise<string>;
 };
+
+/**
+ * How an attempt ended.
+ *
+ * Not a boolean, because the ways of not getting in are not one thing.
+ * 'interrupted' in particular is no verdict on the user: the system takes
+ * the prompt away whenever the app stops, which is exactly what happens
+ * while the device-credential screen is up.
+ */
+export type AuthOutcome =
+  | 'ok'
+  /** Backed out on purpose. */
+  | 'refused'
+  /** Too many tries; the phone is holding the door shut for a while. */
+  | 'lockout'
+  /** The system withdrew the prompt, typically because the app stopped. */
+  | 'interrupted'
+  /** Anything else, with the code Android gave. */
+  | { failed: number };
+
+// From BiometricPrompt's error constants.
+const USER_CANCELED = 10;
+const NEGATIVE_BUTTON = 13;
+const LOCKOUT = 7;
+const LOCKOUT_PERMANENT = 9;
+const CANCELED = 5;
 
 /**
  * The lock on a private folder, over Android's own prompt.
@@ -64,17 +90,28 @@ export async function lockStatus(): Promise<LockStatus> {
   }
 }
 
-/** Ask. True only when the user proved who they are. */
+/** Ask, and say how it ended. */
 export async function authenticate(
   title: string,
   subtitle: string,
   cancelLabel: string,
-): Promise<boolean> {
-  if (native === undefined) return false;
+): Promise<AuthOutcome> {
+  if (native === undefined) return { failed: 0 };
+
+  let answer: string;
   try {
-    return await native.authenticate(title, subtitle, cancelLabel);
+    answer = await native.authenticate(title, subtitle, cancelLabel);
   } catch {
-    // A rejection is a refusal to open, the same as a no.
-    return false;
+    return { failed: 0 };
   }
+
+  if (answer === 'ok') return 'ok';
+
+  const code = Number(answer.startsWith('err:') ? answer.slice(4) : NaN);
+  if (!Number.isFinite(code)) return { failed: 0 };
+
+  if (code === USER_CANCELED || code === NEGATIVE_BUTTON) return 'refused';
+  if (code === LOCKOUT || code === LOCKOUT_PERMANENT) return 'lockout';
+  if (code === CANCELED) return 'interrupted';
+  return { failed: code };
 }
