@@ -5,12 +5,16 @@ import com.facebook.react.bridge.NativeModule
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.uimanager.ViewManager
 
-/** Registers ScreenOrientationModule. Autolinking only covers packages. */
-class ScreenOrientationPackage : ReactPackage {
+/** This app's own native modules. Autolinking only covers packages. */
+class AppPackage : ReactPackage {
 
   override fun createNativeModules(
       reactContext: ReactApplicationContext
-  ): List<NativeModule> = listOf(ScreenOrientationModule(reactContext))
+  ): List<NativeModule> =
+      listOf(
+          ScreenOrientationModule(reactContext),
+          VideoThumbnailModule(reactContext),
+      )
 
   override fun createViewManagers(
       reactContext: ReactApplicationContext

@@ -56,20 +56,25 @@ const MIGRATIONS: ReadonlyArray<readonly string[]> = [
     'CREATE INDEX idx_assets_imported ON assets (imported_at DESC)',
   ],
 
-  // 1 -> 2: a place to keep an order the user arranged by hand.
+  // 1 -> 2: a position column, from a drag-to-rearrange that was tried and
+  // taken out again -- it was too fiddly to be worth it on a phone.
   //
-  // Zero for everything, including everything imported from here on, and
-  // listing falls back to imported_at within a position -- so a folder
-  // nobody has rearranged reads newest-first exactly as it did before, and
-  // nothing had to be backfilled.
-  //
-  // A drag writes 1..n across the whole folder. Anything imported or moved
-  // in afterwards keeps its 0 and so lands at the top, which is where a new
-  // arrival belonged before any of this.
+  // The column stays. It has already run on installed copies, and taking it
+  // away means another migration for no gain the user would see. Nothing
+  // writes it, so every row is 0 and listing falls through to imported_at,
+  // which is the order the folder had before any of this.
   [
     'ALTER TABLE assets ADD COLUMN position INTEGER NOT NULL DEFAULT 0',
     'CREATE INDEX idx_assets_position ON assets (folder_id, position)',
   ],
+
+  // 2 -> 3: where a video's thumbnail was written.
+  //
+  // Null until one has been made, which is also how a video that has never
+  // had one is found. A video whose frame cannot be decoded stays null and
+  // is tried again on the next read -- cheap, and it starts working if a
+  // decoder for that format ever arrives.
+  ['ALTER TABLE assets ADD COLUMN thumb_path TEXT'],
 ];
 
 /** The version a fresh or fully migrated database reports. */

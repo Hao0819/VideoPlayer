@@ -120,7 +120,10 @@ export async function listFolderSummaries(
   const coversResult = await db.execute(
     `SELECT folder_id, private_path FROM (
        SELECT a.folder_id,
-              a.private_path,
+              -- A video's own file draws nothing; its thumbnail is a frame
+              -- out of it. Falling back to the file keeps a video that has
+              -- no thumbnail yet in the collage as the empty tile it was.
+              COALESCE(a.thumb_path, a.private_path) AS private_path,
               ROW_NUMBER() OVER (
                 PARTITION BY a.folder_id
                 ORDER BY COALESCE(a.id = f.cover_asset_id, 0) DESC,

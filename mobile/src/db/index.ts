@@ -13,7 +13,7 @@ export {
   getAssets,
   deleteAssets,
   listAssets,
-  setAssetPositions,
+  setAssetThumb,
   listRecent,
   countByType,
   countByTypeInFolder,

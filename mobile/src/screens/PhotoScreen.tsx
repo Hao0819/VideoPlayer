@@ -22,6 +22,7 @@ import { ActionSheet, type SheetAction } from '../components/ActionSheet';
 import { useI18n } from '../i18n/I18nProvider';
 import { setFolderCover } from '../db';
 import { UNCATEGORISED_ID, loadFolderContents } from '../services/library';
+import { applyOrder, isReversed } from '../services/folderOrder';
 import type { MediaItem } from '../services/mediaLibrary';
 import { MIN_TOUCH, colors, fontSize, radius, spacing } from '../theme';
 import type { RootStackParamList } from '../navigation/types';
@@ -77,10 +78,15 @@ export function PhotoScreen({ route, navigation }: Props) {
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
-      loadFolderContents(folderId)
-        .then(next => {
+      Promise.all([loadFolderContents(folderId), isReversed(folderId)])
+        .then(([next, reversed]) => {
           if (cancelled) return;
-          const photos = next.items.filter(item => item.type === 'photo');
+          // Swiping through a folder has to go the way the folder reads, or
+          // the next photo here is not the next one in the grid you came from.
+          const photos = applyOrder(
+            next.items.filter(item => item.type === 'photo'),
+            reversed,
+          );
           setItems(photos);
           if (!positioned.current) {
             const at = photos.findIndex(item => item.assetId === assetId);

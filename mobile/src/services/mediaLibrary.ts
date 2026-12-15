@@ -30,6 +30,14 @@ export type MediaItem = {
    * no extension -- and an extension can be derived from it.
    */
   mimeType?: string;
+  /**
+   * What to show in a grid.
+   *
+   * A photo is its own thumbnail, so this is undefined for one. A video is
+   * not -- an Image cannot read a frame out of an mp4 -- so for a video this
+   * is a JPEG of one frame, once there is one.
+   */
+  thumbUri?: string;
   filename: string;
   /** Size in pixels. May be 0, since imageSize is skipped as well */
   width: number;

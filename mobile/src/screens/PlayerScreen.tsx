@@ -26,6 +26,7 @@ import {
 import { useI18n } from '../i18n/I18nProvider';
 import { setFolderCover } from '../db';
 import { UNCATEGORISED_ID, loadFolderContents } from '../services/library';
+import { applyOrder, isReversed } from '../services/folderOrder';
 import {
   lockLandscape,
   lockPortrait,
@@ -139,9 +140,10 @@ export function PlayerScreen({ route, navigation }: Props) {
   useEffect(() => {
     if (folderId === undefined) return;
     let live = true;
-    loadFolderContents(folderId)
-      .then(result => {
-        if (live) setSiblings(result.items);
+    Promise.all([loadFolderContents(folderId), isReversed(folderId)])
+      .then(([result, reversed]) => {
+        // Same list as the grid, so the same order as the grid.
+        if (live) setSiblings(applyOrder(result.items, reversed));
       })
       .catch(() => {
         // Not worth reporting: the list is an extra, and the video plays
@@ -520,7 +522,7 @@ export function PlayerScreen({ route, navigation }: Props) {
               accessibilityRole="button">
               <View style={styles.rowThumb}>
                 <Image
-                  source={{ uri: item.uri }}
+                  source={{ uri: item.thumbUri ?? item.uri }}
                   style={styles.rowImage}
                   resizeMode="cover"
                 />

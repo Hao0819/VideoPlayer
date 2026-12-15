@@ -27,6 +27,7 @@ function toAsset(row: Record<string, Scalar>): Asset {
     privatePath: String(row.private_path),
     size: row.size === null ? undefined : Number(row.size),
     durationMs: row.duration_ms === null ? undefined : Number(row.duration_ms),
+    thumbPath: row.thumb_path == null ? undefined : String(row.thumb_path),
     folderId: row.folder_id === null ? undefined : String(row.folder_id),
     importedAt: Number(row.imported_at),
   };
@@ -140,29 +141,16 @@ export async function listAssets(options: {
   return result.rows.map(toAsset);
 }
 
-/**
- * Write a hand-arranged order across a folder's assets.
- *
- * Positions start at 1, leaving 0 to mean "never placed": anything imported
- * or moved in later keeps its 0 and sorts above all of these, which is where
- * a new arrival goes.
- *
- * One transaction. A half-written order is a shuffled folder, which looks
- * like data loss even though nothing is lost.
- */
-export async function setAssetPositions(
-  orderedIds: readonly string[],
+/** Record where a video's thumbnail was written. */
+export async function setAssetThumb(
+  assetId: string,
+  thumbPath: string,
 ): Promise<void> {
-  if (orderedIds.length === 0) return;
   const db = await getDatabase();
-  await db.transaction(async tx => {
-    for (let i = 0; i < orderedIds.length; i++) {
-      await tx.execute('UPDATE assets SET position = ? WHERE id = ?', [
-        i + 1,
-        orderedIds[i] as string,
-      ]);
-    }
-  });
+  await db.execute('UPDATE assets SET thumb_path = ? WHERE id = ?', [
+    thumbPath,
+    assetId,
+  ]);
 }
 
 /** The newest imports across every folder, for "Recently added". */

@@ -10,6 +10,7 @@ import {
   type MediaFilter,
 } from '../db';
 import type { MediaItem } from './mediaLibrary';
+import { ensureThumbnails } from './videoThumbnails';
 
 export type { MediaFilter };
 
@@ -63,6 +64,8 @@ function toFileUri(path: string): string {
 function toMediaItem(asset: Asset): MediaItem {
   return {
     uri: toFileUri(asset.privatePath),
+    thumbUri:
+      asset.thumbPath === undefined ? undefined : toFileUri(asset.thumbPath),
     assetId: asset.id,
     type: asset.type,
     filename: asset.fileName,
@@ -144,8 +147,20 @@ export async function loadFolderContents(folderId: string): Promise<{
     countByTypeInFolder(key),
   ]);
 
+  // Videos imported before thumbnails existed, or whose frame has not been
+  // read yet, get one here. Awaited rather than left running: the grid is
+  // about to draw, and a tile that fills in a moment later looks like a bug.
+  const made = await ensureThumbnails(assets);
+  const withThumbs =
+    made.size === 0
+      ? assets
+      : assets.map(asset => {
+          const path = made.get(asset.id);
+          return path === undefined ? asset : { ...asset, thumbPath: path };
+        });
+
   return {
-    items: assets.map(toMediaItem),
+    items: withThumbs.map(toMediaItem),
     videoCount: counts.videoCount,
     photoCount: counts.photoCount,
   };

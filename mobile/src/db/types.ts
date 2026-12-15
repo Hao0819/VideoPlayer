@@ -30,6 +30,8 @@ export type Asset = {
   size?: number;
   /** Videos only. */
   durationMs?: number;
+  /** Videos only: a JPEG of one frame, since an Image cannot read an mp4. */
+  thumbPath?: string;
   /**
    * Which folder it sits in. Undefined is the "Uncategorised" bucket, which is
    * a real state rather than a real folder; see the note in schema.ts.

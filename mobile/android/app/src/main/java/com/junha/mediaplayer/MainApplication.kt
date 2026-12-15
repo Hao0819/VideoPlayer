@@ -15,7 +15,7 @@ class MainApplication : Application(), ReactApplication {
       packageList =
         PackageList(this).packages.apply {
           // Ours, so autolinking does not see it.
-          add(ScreenOrientationPackage())
+          add(AppPackage())
         },
     )
   }
