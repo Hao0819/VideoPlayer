@@ -11,6 +11,7 @@ import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.WritableMap
 import java.io.File
+import java.io.FileInputStream
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 
@@ -46,14 +47,15 @@ class RepackModule(context: ReactApplicationContext) :
   @ReactMethod
   fun toMp4(sourcePath: String, destPath: String, promise: Promise) {
     val source = File(sourcePath)
-    if (!source.isFile || !isTransportStream(source)) {
+    val start = if (source.isFile) transportStreamStart(source) else NOT_FOUND
+    if (start == NOT_FOUND) {
       promise.resolve(unchanged())
       return
     }
 
     val dest = File(destPath)
     try {
-      promise.resolve(remux(source, dest))
+      promise.resolve(remux(source, start, dest))
     } catch (e: Exception) {
       // A half-written mp4 is worse than none: the caller would keep a file
       // that plays for part of its length. The transport stream is still
@@ -63,34 +65,57 @@ class RepackModule(context: ReactApplicationContext) :
     }
   }
 
-  /**
-   * Three sync bytes one packet apart.
+/**
+   * Where the transport stream starts, or [NOT_FOUND] if there is not one.
    *
-   * A single 0x47 means little -- plenty of files open with one. Transport
-   * stream packets are a fixed 188 bytes and each begins with it, so three in
-   * a row at that spacing is the cheap test that does not need a parser.
+   * Usually zero. It is not always: one video in this library is a stream
+   * with a 70-byte 1x1 PNG glued to the front, which is how something gets
+   * into a gallery that will only accept an image, and the gallery then
+   * reported it as video/mp4 because that is what it was told. A stream that
+   * begins a little way in is still a stream, and skipping to it costs
+   * nothing.
+   *
+   * Packets are a fixed 188 bytes and each opens with 0x47. One of those
+   * proves nothing -- a twentieth of all files open with one -- so what is
+   * being looked for is twenty in a row at that exact spacing, which no
+   * ordinary file produces by chance.
    */
-  private fun isTransportStream(file: File): Boolean =
-      try {
-        if (file.length() < PACKET * 3L) {
-          false
-        } else {
-          RandomAccessFile(file, "r").use { raf ->
-            (0 until 3).all { packet ->
-              raf.seek(packet.toLong() * PACKET)
-              raf.read() == SYNC
-            }
-          }
-        }
-      } catch (e: Exception) {
-        false
-      }
+  private fun transportStreamStart(file: File): Long {
+    val span = PACKET.toLong() * PACKETS_TO_CONFIRM
+    if (file.length() < span) return NOT_FOUND
 
-  private fun remux(source: File, dest: File): WritableMap {
+    val window = ByteArray(minOf(MAX_PREFIX + span, file.length()).toInt())
+    try {
+      RandomAccessFile(file, "r").use { raf -> raf.readFully(window) }
+    } catch (e: Exception) {
+      return NOT_FOUND
+    }
+
+    for (start in 0..(window.size - span.toInt())) {
+      val aligned =
+          (0 until PACKETS_TO_CONFIRM).all { packet ->
+            window[start + packet * PACKET].toInt() and 0xFF == SYNC
+          }
+      if (aligned) return start.toLong()
+    }
+    return NOT_FOUND
+  }
+
+  private fun remux(source: File, start: Long, dest: File): WritableMap {
     val extractor = MediaExtractor()
     var muxer: MediaMuxer? = null
+
+    // Held open for as long as the extractor is reading through it. The
+    // descriptor is the caller's to close, and closing it early would pull the
+    // file out from under a rewrite that is still running.
+    val stream = if (start > 0L) FileInputStream(source) else null
+
     try {
-      extractor.setDataSource(source.absolutePath)
+      if (stream != null) {
+        extractor.setDataSource(stream.fd, start, source.length() - start)
+      } else {
+        extractor.setDataSource(source.absolutePath)
+      }
 
       var declaredBuffer = 0
       var durationUs = 0L
@@ -216,6 +241,11 @@ class RepackModule(context: ReactApplicationContext) :
       } catch (e: Exception) {
         // Same: a muxer that was never started throws on release.
       }
+      try {
+        stream?.close()
+      } catch (e: Exception) {
+        // Closed after the extractor, never before it.
+      }
     }
   }
 
@@ -233,6 +263,18 @@ class RepackModule(context: ReactApplicationContext) :
     /** Transport stream packet length, and the byte each one opens with. */
     private const val PACKET = 188
     private const val SYNC = 0x47
+
+    /** Answer from [transportStreamStart] when the file is not one. */
+    private const val NOT_FOUND = -1L
+
+    /**
+     * How far in a stream is still looked for, and how many packets have to
+     * line up before it counts. The one real prefix seen is 70 bytes; the
+     * allowance is wide enough for anything of that kind and small enough
+     * that ruling a file out stays a single short read.
+     */
+    private const val MAX_PREFIX = 64L * 1024L
+    private const val PACKETS_TO_CONFIRM = 20
 
     /** One sample of 1080p fits comfortably; 4K keyframes need the headroom. */
     private const val MIN_BUFFER = 1 shl 20

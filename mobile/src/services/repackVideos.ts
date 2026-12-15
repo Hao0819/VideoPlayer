@@ -31,21 +31,36 @@ const native = NativeModules.Repack as RepackNative | undefined;
 const PER_PASS = 1;
 
 /**
- * Files this gave up on, for as long as the app is running.
+ * Videos there is nothing more to do about, for as long as the app runs.
  *
- * Without it one video that cannot be rewritten -- mp4 holding no AC3 audio
- * is the real case -- would be picked again on every read of its folder, and
- * with a budget of one file per pass it would sit at the front of the queue
- * forever and nothing behind it would ever get a turn. Held in memory rather
- * than on disk on purpose: a reload tries again, which is what should happen
- * after a rebuild that supports more.
+ * Two kinds end up here: files that are not transport streams, and files that
+ * are but could not be rewritten -- mp4 holding no AC3 audio being the real
+ * case. Only the native side can tell a candidate from the rest, and it does
+ * that by reading the head of the file, so without this every ordinary mp4 in
+ * a folder would be read again on every visit, and one that cannot be
+ * rewritten would sit at the front of the queue forever.
+ *
+ * In memory rather than on disk on purpose: a reload tries everything again,
+ * which is what should happen after a rebuild that handles more.
  */
-const refused = new Set<string>();
+const settled = new Set<string>();
 
-/** Strip a trailing extension, if the name has a short one, and add .mp4. */
+/**
+ * Where the mp4 goes.
+ *
+ * Normally the same name with the extension replaced. A file already called
+ * .mp4 that is not one -- a transport stream behind a PNG header arrived in
+ * this library named exactly that -- would otherwise name itself as its own
+ * destination, and the rewrite would be asked to read and write one file at
+ * once. Those get a distinct name instead. Writing somewhere temporary and
+ * renaming afterwards was the other option and is worse: it needs a second
+ * write to the row, and a process killed between the two leaves the row
+ * pointing at a path that has just been renamed away.
+ */
 function mp4PathFor(privatePath: string): string {
   const stem = privatePath.replace(/\.[A-Za-z0-9]{1,5}$/, '');
-  return `${stem}.mp4`;
+  const target = `${stem}.mp4`;
+  return target === privatePath ? `${stem}-repacked.mp4` : target;
 }
 
 /**
@@ -60,12 +75,17 @@ function mp4PathFor(privatePath: string): string {
 async function repackOne(asset: Asset): Promise<boolean> {
   if (native === undefined) return false;
 
-  const destination = mp4PathFor(asset.privatePath);
-  if (destination === asset.privatePath) return false;
-
   try {
-    const result = await native.toMp4(asset.privatePath, destination);
-    if (!result.changed || result.path === undefined) return false;
+    const result = await native.toMp4(
+      asset.privatePath,
+      mp4PathFor(asset.privatePath),
+    );
+    if (!result.changed || result.path === undefined) {
+      // Not a transport stream. Nothing is wrong with it and nothing here
+      // will ever change that, so it is not read again this run.
+      settled.add(asset.id);
+      return false;
+    }
 
     const source = asset.privatePath;
 
@@ -92,7 +112,7 @@ async function repackOne(asset: Asset): Promise<boolean> {
     // Either mp4 cannot hold one of its tracks, or the file would not read.
     // The row still points at the original, which still plays and only seeks
     // slowly, so this is a file left alone rather than a file lost.
-    refused.add(asset.id);
+    settled.add(asset.id);
     return false;
   }
 }
@@ -104,30 +124,29 @@ async function repackOne(asset: Asset): Promise<boolean> {
  * folder knows whether it is worth reading again -- the length appears and
  * the file behind the tile is a different one.
  *
- * A file whose name already ends in .mp4 is ruled out without touching the
- * disk, so this is safe to call on every read: it stops finding work once
- * there is none.
+ * Safe to call on every read: a video is only ever looked at once per run,
+ * so this stops finding work, and stops costing anything, once there is none.
  */
 export async function ensureRepacked(
   assets: readonly Asset[],
 ): Promise<number> {
   if (native === undefined) return 0;
 
-  // Filtered before the budget is applied, not after. A folder whose first
-  // video is already an mp4 would otherwise spend the whole pass confirming
-  // that and never reach the transport stream below it.
-  const videos = assets
-    .filter(
-      asset =>
-        asset.type === 'video' &&
-        !refused.has(asset.id) &&
-        mp4PathFor(asset.privatePath) !== asset.privatePath,
-    )
-    .slice(0, PER_PASS);
+  // Whether a file is a candidate is a question only the native side can
+  // answer, so this walks the folder until it finds one rather than filtering
+  // first. Ruling one out costs a single short read and is remembered, so the
+  // walk gets shorter every pass and stops costing anything once every video
+  // here has been looked at.
+  const videos = assets.filter(
+    asset => asset.type === 'video' && !settled.has(asset.id),
+  );
 
   let changed = 0;
   for (const asset of videos) {
-    if (await repackOne(asset)) changed++;
+    if (await repackOne(asset)) {
+      changed++;
+      if (changed >= PER_PASS) break;
+    }
   }
   return changed;
 }
@@ -147,11 +166,8 @@ export async function repackImported(
 ): Promise<{ privatePath: string; size: number; durationMs?: number }> {
   if (native === undefined) return { privatePath, size };
 
-  const destination = mp4PathFor(privatePath);
-  if (destination === privatePath) return { privatePath, size };
-
   try {
-    const result = await native.toMp4(privatePath, destination);
+    const result = await native.toMp4(privatePath, mp4PathFor(privatePath));
     if (!result.changed || result.path === undefined) {
       return { privatePath, size };
     }

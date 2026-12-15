@@ -178,19 +178,24 @@ they had walked away from. What was already copied and recorded stays.
 
 ## Known gaps
 
-### Nothing checks that an imported file is the kind of file it claims
-A 3.4 GB item came in from the gallery picker as video/mp4 and is not a video:
-it opens with a complete 1x1 PNG header and carries high-entropy data from
-there, which is how an app hides something behind a thumbnail a gallery will
-accept. MediaStore reported it as a video of that size and the copy matched to
-the byte, so the size check this import does passed and was right to -- the
-file really is that large. The gap is that nothing looks at what is inside.
-Reading the first bytes and comparing them against the declared type would
-have caught it for the cost of one read, and the same check would catch a
-truncated download recorded as media.
+### A file in this library hides a stream behind a PNG header
+A 3.4 GB item came in from the gallery picker as video/mp4 and opens with a
+complete 1x1 PNG: signature, IHDR, IDAT, IEND, 70 bytes in all. What follows
+is a real transport stream, and not approximately -- 5578 consecutive packet
+positions from byte 70, every one of them carrying the sync byte, with none
+missed. Something put it in the gallery behind an image header because that
+is what a gallery will accept, and MediaStore repeated the video/mp4 it was
+handed.
 
-Its MediaStore row is gone, deleted along with the other originals after the
-import, so there is nothing left to look the original up by.
+So it is a video, it is wanted, and the earlier note calling it "not a video"
+was wrong. `transportStreamStart` looks for the stream rather than assuming
+it begins at zero, and `setDataSource(fd, offset, length)` opens the
+extractor past the prefix, so the rewrite treats it like any other stream. It
+is the only file of the eleven with a prefix; the other ten start at zero.
+
+Twenty aligned packets are required before a position counts. Three, which is
+what this first used, is far too weak to put a file through a rewrite on: one
+byte in 256 is 0x47 by chance.
 
 ## Larger
 
