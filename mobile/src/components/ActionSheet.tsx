@@ -9,6 +9,8 @@ export type SheetAction = {
   onPress: () => void;
   /** Destructive actions are drawn in the danger colour. */
   tone?: 'danger';
+  /** Ticked, for a sheet that is picking a value rather than doing a thing. */
+  selected?: boolean;
 };
 
 /**
@@ -56,14 +58,25 @@ export function ActionSheet({
             key={action.label}
             onPress={action.onPress}
             style={styles.row}
-            accessibilityRole="button">
+            accessibilityRole={
+              action.selected === undefined ? 'button' : 'radio'
+            }
+            accessibilityState={
+              action.selected === undefined
+                ? undefined
+                : { selected: action.selected }
+            }>
             <Text
               style={[
                 styles.label,
                 action.tone === 'danger' && styles.danger,
+                action.selected === true && styles.selected,
               ]}>
               {action.label}
             </Text>
+            {action.selected === true ? (
+              <Text style={styles.tick}>✓</Text>
+            ) : null}
           </Pressable>
         ))}
 
@@ -105,7 +118,10 @@ const styles = StyleSheet.create({
   },
   row: {
     minHeight: 52,
-    justifyContent: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
   },
   label: {
     color: colors.textPrimary,
@@ -114,6 +130,14 @@ const styles = StyleSheet.create({
   },
   danger: {
     color: colors.danger,
+  },
+  selected: {
+    color: colors.accent,
+  },
+  tick: {
+    color: colors.accent,
+    fontSize: fontSize.body,
+    fontWeight: '700',
   },
   cancel: {
     color: colors.textSecondary,

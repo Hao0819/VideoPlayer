@@ -172,6 +172,12 @@ const en = {
   // 7 Video playback
   'player.untitled': 'Untitled',
   'player.speed': 'Speed',
+  'player.fit': 'Picture',
+  'player.fitHint':
+    'Fit shows the whole frame. Fill zooms in until the screen is covered and crops what hangs over. Stretch covers it by distorting the picture.',
+  'player.fit_contain': 'Fit',
+  'player.fit_cover': 'Fill',
+  'player.fit_stretch': 'Stretch',
   'player.play': 'Play',
   'player.pause': 'Pause',
   'player.replay': 'Play again',
@@ -360,6 +366,12 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
 
   'player.untitled': '未命名',
   'player.speed': '倍速',
+  'player.fit': '画面',
+  'player.fitHint':
+    '适应:完整显示整个画面。填充:放大到铺满屏幕,超出的部分裁掉。拉伸:靠变形铺满,画面比例会不对。',
+  'player.fit_contain': '适应',
+  'player.fit_cover': '填充',
+  'player.fit_stretch': '拉伸',
   'player.play': '播放',
   'player.pause': '暂停',
   'player.replay': '重新播放',

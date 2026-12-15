@@ -23,8 +23,18 @@ import type { RootStackParamList } from '../navigation/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Player'>;
 
-/** The speeds the rate button cycles through. */
-const RATES = [1, 1.25, 1.5, 2, 0.5] as const;
+/** The speeds the sheet offers. */
+const RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 3] as const;
+
+/**
+ * How the picture fills the screen.
+ *
+ * contain fits the whole frame and leaves bars; cover fills the screen and
+ * crops the overflow, which is what "zoom in" means on a phone player;
+ * stretch fills it by distorting. react-native-video takes these directly.
+ */
+const FITS = ['contain', 'cover', 'stretch'] as const;
+type Fit = (typeof FITS)[number];
 
 /** How long the controls stay up after a tap, while playing. */
 const CONTROLS_TIMEOUT_MS = 3000;
@@ -61,7 +71,8 @@ export function PlayerScreen({ route, navigation }: Props) {
   const videoRef = useRef<VideoRef>(null);
 
   const [paused, setPaused] = useState(false);
-  const [rateIndex, setRateIndex] = useState(0);
+  const [rate, setRate] = useState<number>(1);
+  const [fit, setFit] = useState<Fit>('contain');
   const [position, setPosition] = useState(0);
   const [duration, setDuration] = useState(0);
   const [ended, setEnded] = useState(false);
@@ -69,6 +80,8 @@ export function PlayerScreen({ route, navigation }: Props) {
   const [controlsVisible, setControlsVisible] = useState(true);
   const [trackWidth, setTrackWidth] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [speedOpen, setSpeedOpen] = useState(false);
+  const [fitOpen, setFitOpen] = useState(false);
   const [note, setNote] = useState<string | null>(null);
 
   // The menu only offers what this video can actually do. A cover belongs to
@@ -99,8 +112,6 @@ export function PlayerScreen({ route, navigation }: Props) {
       },
     });
   }
-
-  const rate = RATES[rateIndex] ?? 1;
 
   // Hide the controls again while playback runs. Paused, ended or failed they
   // stay up: there is nothing to watch underneath them.
@@ -149,9 +160,17 @@ export function PlayerScreen({ route, navigation }: Props) {
     setControlsVisible(true);
   }, [ended, failed]);
 
+  /**
+   * A tap on the picture plays or pauses, and brings the controls back.
+   *
+   * It used to only show and hide the controls, which meant that once they
+   * had timed out there was no way to pause at all: the one control that
+   * could was the one that had just gone.
+   */
   const onSurfacePress = useCallback(() => {
-    setControlsVisible(prev => !prev);
-  }, []);
+    togglePlay();
+    setControlsVisible(true);
+  }, [togglePlay]);
 
   const onTrackLayout = useCallback((e: LayoutChangeEvent) => {
     setTrackWidth(e.nativeEvent.layout.width);
@@ -175,10 +194,25 @@ export function PlayerScreen({ route, navigation }: Props) {
     [duration, trackWidth],
   );
 
-  const cycleRate = useCallback(() => {
-    setRateIndex(prev => (prev + 1) % RATES.length);
-    setControlsVisible(true);
-  }, []);
+  const speedActions: SheetAction[] = RATES.map(value => ({
+    label: `${value}×`,
+    selected: value === rate,
+    onPress: () => {
+      setRate(value);
+      setSpeedOpen(false);
+      setControlsVisible(true);
+    },
+  }));
+
+  const fitActions: SheetAction[] = FITS.map(value => ({
+    label: t(`player.fit_${value}` as const),
+    selected: value === fit,
+    onPress: () => {
+      setFit(value);
+      setFitOpen(false);
+      setControlsVisible(true);
+    },
+  }));
 
   const progress = duration > 0 ? Math.min(1, position / duration) : 0;
 
@@ -210,19 +244,32 @@ export function PlayerScreen({ route, navigation }: Props) {
         )}
       </View>
 
-      <Pressable onPress={onSurfacePress} style={styles.surface}>
+      <View style={styles.surface}>
         <Video
           ref={videoRef}
           source={{ uri }}
           style={StyleSheet.absoluteFill}
           paused={paused}
           rate={rate}
-          resizeMode="contain"
+          resizeMode={fit}
           onLoad={onLoad}
           onProgress={onProgress}
           onEnd={onEnd}
           onError={onError}
           progressUpdateInterval={250}
+        />
+
+        {/*
+          Over the video, not around it. ExoPlayer's surface swallows touches
+          on Android, so a Pressable wrapping the video never saw them and
+          tapping the picture did nothing. The controls are rendered after
+          this layer, so they take their own taps first.
+        */}
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={onSurfacePress}
+          accessibilityRole="button"
+          accessibilityLabel={paused ? t('player.play') : t('player.pause')}
         />
 
         {failed ? (
@@ -273,16 +320,27 @@ export function PlayerScreen({ route, navigation }: Props) {
             </View>
           </>
         ) : null}
-      </Pressable>
+      </View>
 
       <View style={styles.options}>
         <Pressable
-          onPress={cycleRate}
+          onPress={() => setSpeedOpen(true)}
           style={styles.option}
           accessibilityRole="button"
           accessibilityLabel={t('player.speed')}>
           <Text style={styles.optionLabel}>{t('player.speed')}</Text>
-          <Text style={styles.optionValue}>{rate.toFixed(2)}×</Text>
+          <Text style={styles.optionValue}>{rate}×</Text>
+        </Pressable>
+
+        <Pressable
+          onPress={() => setFitOpen(true)}
+          style={styles.option}
+          accessibilityRole="button"
+          accessibilityLabel={t('player.fit')}>
+          <Text style={styles.optionLabel}>{t('player.fit')}</Text>
+          <Text style={styles.optionValue}>
+            {t(`player.fit_${fit}` as const)}
+          </Text>
         </Pressable>
       </View>
 
@@ -295,6 +353,21 @@ export function PlayerScreen({ route, navigation }: Props) {
         visible={menuOpen}
         onClose={() => setMenuOpen(false)}
         actions={menuActions}
+      />
+
+      <ActionSheet
+        visible={speedOpen}
+        onClose={() => setSpeedOpen(false)}
+        title={t('player.speed')}
+        actions={speedActions}
+      />
+
+      <ActionSheet
+        visible={fitOpen}
+        onClose={() => setFitOpen(false)}
+        title={t('player.fit')}
+        body={t('player.fitHint')}
+        actions={fitActions}
       />
     </View>
   );
