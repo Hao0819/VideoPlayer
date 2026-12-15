@@ -12,6 +12,8 @@ import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useI18n } from '../i18n/I18nProvider';
 import { listFolders, moveAssets, type Folder } from '../db';
+import { ActionSheet, type SheetAction } from '../components/ActionSheet';
+import { copyAssets } from '../services/assetActions';
 import { UNCATEGORISED_ID } from '../services/library';
 import { MIN_TOUCH, colors, fontSize, radius, spacing } from '../theme';
 import type { RootStackParamList } from '../navigation/types';
@@ -60,22 +62,58 @@ export function MoveToScreen({ route, navigation }: Props) {
     }, [fromFolderId]),
   );
 
+  /**
+   * The destination, once picked, while the choice of what to do with it is
+   * still open. Null id is Uncategorised, which is why this is an object and
+   * not just the id.
+   */
+  const [pending, setPending] = useState<{
+    id: string | null;
+    name: string;
+  } | null>(null);
+
   const moveTo = useCallback(
-    (folderId: string | null) => {
+    (folderId: string | null, name: string) => {
       if (busy) return;
-      setBusy(true);
       setFailed(false);
-      moveAssets(assetIds, folderId)
+      setPending({ id: folderId, name });
+    },
+    [busy],
+  );
+
+  /**
+   * Both ways of putting the items in the chosen folder.
+   *
+   * Asked after the destination rather than before it, because until there
+   * is somewhere to put them the difference between the two does not mean
+   * anything yet.
+   */
+  const run = useCallback(
+    (copy: boolean) => {
+      if (pending === null || busy) return;
+      setBusy(true);
+      const work = copy
+        ? copyAssets(assetIds, pending.id).then(result => {
+            if (result.failed > 0) throw new Error('partial');
+          })
+        : moveAssets(assetIds, pending.id).then(() => undefined);
+      work
         .then(() => navigation.goBack())
         .catch(() => {
-          // The sheet stays open on failure: closing it would look like the
-          // move went through.
+          // The sheet stays open on failure: closing it would look like it
+          // went through.
+          setPending(null);
           setFailed(true);
           setBusy(false);
         });
     },
-    [assetIds, busy, navigation],
+    [assetIds, busy, navigation, pending],
   );
+
+  const destinationActions: SheetAction[] = [
+    { label: t('moveTo.moveHere'), onPress: () => run(false) },
+    { label: t('moveTo.copyHere'), onPress: () => run(true) },
+  ];
 
   return (
     <ScrollView
@@ -99,7 +137,7 @@ export function MoveToScreen({ route, navigation }: Props) {
 
       {!loading && fromFolderId !== UNCATEGORISED_ID ? (
         <Pressable
-          onPress={() => moveTo(null)}
+          onPress={() => moveTo(null, t('library.uncategorised'))}
           disabled={busy}
           style={styles.row}
           accessibilityRole="button">
@@ -110,7 +148,7 @@ export function MoveToScreen({ route, navigation }: Props) {
       {folders.map(folder => (
         <Pressable
           key={folder.id}
-          onPress={() => moveTo(folder.id)}
+          onPress={() => moveTo(folder.id, folder.name)}
           disabled={busy}
           style={styles.row}
           accessibilityRole="button">
@@ -138,6 +176,13 @@ export function MoveToScreen({ route, navigation }: Props) {
         accessibilityRole="button">
         <Text style={styles.cancelLabel}>{t('common.cancel')}</Text>
       </Pressable>
+
+      <ActionSheet
+        visible={pending !== null}
+        onClose={() => setPending(null)}
+        title={pending?.name ?? ''}
+        actions={destinationActions}
+      />
     </ScrollView>
   );
 }

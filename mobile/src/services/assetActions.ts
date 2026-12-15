@@ -1,6 +1,17 @@
-import { exists, unlink } from '@dr.pogodin/react-native-fs';
+import {
+  copyFile,
+  exists,
+  mkdir,
+  unlink,
+} from '@dr.pogodin/react-native-fs';
 import { CameraRoll } from '@react-native-camera-roll/camera-roll';
-import { deleteAssets as deleteAssetRows, getAssets } from '../db';
+import {
+  deleteAssets as deleteAssetRows,
+  getAssets,
+  insertAsset,
+  newId,
+} from '../db';
+import { MEDIA_DIR } from './importMedia';
 
 /** How a batch of items fared. */
 export type BulkResult = {
@@ -10,19 +21,28 @@ export type BulkResult = {
   skipped: number;
 };
 
+/** The extension on a stored file, dot included, or an empty string. */
+function extensionOf(path: string): string {
+  const slash = path.lastIndexOf('/');
+  const dot = path.lastIndexOf('.');
+  return dot > slash + 1 && dot < path.length - 1 ? path.slice(dot) : '';
+}
+
 /**
  * Whether this file can go back to the gallery.
  *
  * camera-roll decides the MediaStore bucket from the file's extension, not
  * from the type option: on Android Q and above that option is only read on
  * the pre-Q branch. A file with no extension therefore lands in Images with a
- * null mime type, whatever it actually is. Our names carry an extension
- * derived from the mime type at import, but an unrecognised type gets none,
- * so those are refused here rather than written as a broken gallery entry.
+ * null mime type, whatever it actually is.
+ *
+ * This asks the stored path, which is the file being handed over. It used to
+ * ask fileName, which is the name the gallery gave the item and on Android
+ * is its numeric media id -- no extension on any of them, so every export
+ * was skipped and the feature did nothing at all.
  */
-function canExport(fileName: string): boolean {
-  const dot = fileName.lastIndexOf('.');
-  return dot > 0 && dot < fileName.length - 1;
+function canExport(privatePath: string): boolean {
+  return extensionOf(privatePath) !== '';
 }
 
 /**
@@ -45,7 +65,7 @@ export async function exportToGallery(
   let skipped = 0;
 
   for (const asset of assets) {
-    if (!canExport(asset.fileName)) {
+    if (!canExport(asset.privatePath)) {
       skipped++;
       continue;
     }
@@ -60,6 +80,54 @@ export async function exportToGallery(
   }
 
   return { ok, failed, skipped };
+}
+
+/**
+ * Copy items into another folder, leaving the originals where they are.
+ *
+ * A real second copy of the file, not a second row pointing at one file.
+ * Sharing the file would mean deleting either item takes the other's content
+ * away with it, and nothing in the app would show that it had.
+ *
+ * The thumbnail is deliberately not carried over: the copy gets its own on
+ * the next read of its folder, for the same reason.
+ */
+export async function copyAssets(
+  assetIds: readonly string[],
+  targetFolderId: string | null,
+): Promise<BulkResult> {
+  const assets = await getAssets(assetIds);
+  let ok = 0;
+  let failed = 0;
+
+  if (!(await exists(MEDIA_DIR))) {
+    await mkdir(MEDIA_DIR);
+  }
+
+  for (const asset of assets) {
+    const destination = `${MEDIA_DIR}/${newId()}${extensionOf(
+      asset.privatePath,
+    )}`;
+    try {
+      await copyFile(asset.privatePath, destination);
+      await insertAsset({
+        type: asset.type,
+        fileName: asset.fileName,
+        privatePath: destination,
+        size: asset.size,
+        durationMs: asset.durationMs,
+        folderId: targetFolderId ?? undefined,
+      });
+      ok++;
+    } catch {
+      // Drop the half-written file, or a retry meets the UNIQUE constraint
+      // on private_path with a file no row knows about.
+      await unlink(destination).catch(() => {});
+      failed++;
+    }
+  }
+
+  return { ok, failed, skipped: 0 };
 }
 
 /**

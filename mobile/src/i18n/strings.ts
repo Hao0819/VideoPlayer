@@ -71,8 +71,10 @@ const en = {
 
   // 4 Move to folder
   'moveTo.title': 'Move to folder',
-  'moveTo.subtitle': 'Moving {count} items',
+  'moveTo.subtitle': '{count} items selected',
   'moveTo.newFolder': '+ New folder',
+  'moveTo.moveHere': 'Move here',
+  'moveTo.copyHere': 'Copy here',
   'moveTo.noFolders': 'No folders yet. Create one to move these into.',
   'moveTo.failed': 'The move did not go through. Nothing was moved.',
   'photo.setCover': 'Set as folder cover',
@@ -84,6 +86,7 @@ const en = {
   'folder.moveSelection': 'Move to folder',
   'folder.export': 'Export to gallery',
   'folder.delete': 'Delete',
+  'folder.selectAll': 'All',
   'folder.reverse': 'Reverse the order',
   'folder.setCover': 'Set folder cover',
   'folder.chooseCover': 'Choose a cover',
@@ -274,8 +277,10 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
 
 
   'moveTo.title': '移动到文件夹',
-  'moveTo.subtitle': '要移动 {count} 项',
+  'moveTo.subtitle': '已选 {count} 项',
   'moveTo.newFolder': '+ 新建文件夹',
+  'moveTo.moveHere': '移动到这里',
+  'moveTo.copyHere': '复制到这里',
   'moveTo.noFolders': '还没有文件夹。先建一个,再把这些移进去。',
   'moveTo.failed': '移动没有成功,什么都没动。',
   'photo.setCover': '设为文件夹封面',
@@ -287,6 +292,7 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'folder.moveSelection': '移动到文件夹',
   'folder.export': '导出到相册',
   'folder.delete': '删除',
+  'folder.selectAll': '全部',
   'folder.reverse': '反转顺序',
   'folder.setCover': '设置封面',
   'folder.chooseCover': '选一项作为封面',

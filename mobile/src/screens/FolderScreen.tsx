@@ -170,6 +170,20 @@ export function FolderScreen({ route, navigation }: Props) {
     );
   }, []);
 
+  /**
+   * Pick everything, or drop it all when everything is already picked.
+   *
+   * Items with no row are left out rather than counted: every action in the
+   * bar below works on rows, so a count that included them would promise
+   * more than the buttons could do.
+   */
+  const toggleAll = useCallback(() => {
+    const ids = shown
+      .map(item => item.assetId)
+      .filter((id): id is string => id !== undefined);
+    setSelected(prev => (prev.length >= ids.length ? [] : ids));
+  }, [shown]);
+
   const onPressItem = useCallback(
     (item: MediaItem) => {
       if (selecting) {
@@ -254,8 +268,16 @@ export function FolderScreen({ route, navigation }: Props) {
             </Pressable>
           )
         : undefined,
-      headerRight:
-        !picking && isRealFolder
+      headerRight: selecting
+        ? () => (
+            <Pressable
+              onPress={toggleAll}
+              style={styles.headerButton}
+              accessibilityRole="button">
+              <Text style={styles.cancel}>{t('folder.selectAll')}</Text>
+            </Pressable>
+          )
+        : !picking && isRealFolder
           ? () => (
               <Pressable
                 onPress={() => setMenuOpen(true)}
@@ -277,6 +299,7 @@ export function FolderScreen({ route, navigation }: Props) {
     isRealFolder,
     endSelecting,
     cancelCover,
+    toggleAll,
     t,
   ]);
 
