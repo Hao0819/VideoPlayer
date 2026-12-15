@@ -22,7 +22,7 @@
     <!--
       android:enableOnBackInvokedCallback="false"
       Turn predictive back off, so the system back button goes through
-      onBackPressed() again -- which is how RN forwards it to BackHandler and
+      onBackPressed() again, which is how RN forwards it to BackHandler and
       React Navigation.
 
       Why: RN's ReactActivity only registers its OnBackPressedCallback when
