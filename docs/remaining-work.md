@@ -66,42 +66,6 @@ over the surface: dragging the progress bar, and the double tap that pauses.
 Hit testing should give the bar its own touches, since it is a sibling drawn
 on top rather than a descendant, but that is reasoning rather than a test.
 
-### Transport streams are moved into mp4 on sight
-Setting `CLOSEST_SYNC` changed nothing on this phone, and the reason was in
-the library rather than the code: of eleven videos, nine were MPEG-TS cut out
-with FFmpeg and the tenth was not a video at all. The format carries no index,
-so a player estimates a byte offset from the bitrate and scans the stream for
-a sync byte, and no seek mode avoids that. The same gap explains why no video
-in the library had a length: `MediaMetadataRetriever` cannot read one out of
-a container that does not store it.
-
-`RepackModule` moves the tracks into an mp4 with `MediaExtractor` and
-`MediaMuxer`. No decoder runs and no quality is lost -- the samples are
-copied across and the container around them is replaced, which costs one read
-and one write of the file. mp4 then has the sync-sample table that makes a
-seek a lookup and the duration the badge needs.
-
-Three bytes decide whether a file is one: a transport stream is 188-byte
-packets each opening with 0x47, so three of those at that spacing is the test,
-and anything else comes back untouched. `addTrack` aborting the whole rewrite
-is deliberate -- mp4 cannot hold AC3, and a file that seeks slowly beats one
-that has lost its sound. Samples are shifted so the first lands at zero, by
-one offset for every track, because a stream cut out of a broadcast rarely
-starts there and mp4 would keep the gap.
-
-The source is deleted by the caller, after the row has been pointed at the
-mp4, so a process killed in between leaves a row with a file rather than a row
-with nothing. Before that the native side checks the last timestamp written
-against the duration the extractor reported: a transport stream damaged
-partway through reads as a clean end of file, and without that check a
-rewrite that stopped early would take the only whole copy with it.
-
-Existing files are converted a file per folder read. `fillVideoGaps` returns
-as soon as one is done, because the rows it was given still name the file that
-has just been replaced; the caller reads again and the chain carries on until
-there is nothing left. Files that cannot be rewritten are remembered for the
-session, or one of them would sit at the front of a one-file queue forever.
-
 ### Dragging the progress bar answers at once
 Seeking felt one to three seconds behind: the sound arrived where the thumb
 was dropped and the picture followed later. Not the gesture layer, and not
@@ -176,26 +140,37 @@ no longer asks to delete the originals. That request is a system dialog, so
 it used to appear over whatever screen the user had moved to, about an import
 they had walked away from. What was already copied and recorded stays.
 
-## Known gaps
+## Do not try this again without reading this first
 
-### A file in this library hides a stream behind a PNG header
-A 3.4 GB item came in from the gallery picker as video/mp4 and opens with a
-complete 1x1 PNG: signature, IHDR, IDAT, IEND, 70 bytes in all. What follows
-is a real transport stream, and not approximately -- 5578 consecutive packet
-positions from byte 70, every one of them carrying the sync byte, with none
-missed. Something put it in the gallery behind an image header because that
-is what a gallery will accept, and MediaStore repeated the video/mp4 it was
-handed.
+### Remuxing transport streams to mp4 destroyed five videos
+Reverted. It truncated every file it touched to about ten seconds and deleted
+the original, which was the only copy. 3.4 GB became 2.9 MB; 180 MB became
+751 KB. Five of eleven videos, gone.
 
-So it is a video, it is wanted, and the earlier note calling it "not a video"
-was wrong. `transportStreamStart` looks for the stream rather than assuming
-it begins at zero, and `setDataSource(fd, offset, length)` opens the
-extractor past the prefix, so the rewrite treats it like any other stream. It
-is the only file of the eleven with a prefix; the other ten start at zero.
+The rewrite itself stopped early -- `MediaExtractor` on these streams gave up
+long before the end of the file. That alone would have been survivable. What
+made it destructive was the guard written to catch exactly this:
 
-Twenty aligned packets are required before a position counts. Three, which is
-what this first used, is far too weak to put a file through a rewrite on: one
-byte in 256 is 0x47 by chance.
+    if (durationUs > 0L && lastUs < durationUs * 9L / 10L) throw ...
+
+`durationUs` comes from the extractor, and for these files there is no such
+value, so the condition was false and the check never ran. The reason there is
+no value is written two sections up in this very document: a transport stream
+does not store its duration, which is why none of these videos had a length in
+the first place. The guard depended on the thing whose absence was the whole
+problem.
+
+Anything of this shape needs, before the original is deleted:
+
+- A length measured from the output, not from the input. Open the mp4 that was
+  just written and ask it.
+- A comparison that fails closed. No duration to compare against means do not
+  delete, rather than delete anyway.
+- The original kept until the user has seen the result and said so. Disk is
+  cheap and these files are not replaceable.
+
+`MediaExtractor` reading a transport stream short is the finding to start
+from next time, not the container swap, which was never the hard part.
 
 ## Larger
 

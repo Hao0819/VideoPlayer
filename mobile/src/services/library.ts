@@ -11,7 +11,6 @@ import {
   type MediaFilter,
 } from '../db';
 import type { MediaItem } from './mediaLibrary';
-import { ensureRepacked } from './repackVideos';
 import { ensureVideoFacts } from './videoThumbnails';
 
 export type { MediaFilter };
@@ -157,19 +156,9 @@ export async function loadLibrary(
  * folder again. A length filled in counts: the tile has a badge now that it
  * did not have a moment ago.
  */
-export async function fillVideoGaps(folderId: string): Promise<boolean> {
+export async function fillThumbnails(folderId: string): Promise<boolean> {
   const key = folderId === UNCATEGORISED_ID ? null : folderId;
   const assets = await listAssets({ folderId: key, limit: 200 });
-
-  // Rewriting comes first and, when it finds work, finishes the pass there.
-  // The rows this read returned still name the file that has just been
-  // replaced, so asking the next step about them would be asking about a path
-  // that no longer exists. Returning true sends the caller back for a fresh
-  // read, and the facts are filled from the mp4 on the pass after this one --
-  // which is the point, since a transport stream will not say how long it is
-  // and an mp4 will.
-  if ((await ensureRepacked(assets)) > 0) return true;
-
   return (await ensureVideoFacts(assets)) > 0;
 }
 

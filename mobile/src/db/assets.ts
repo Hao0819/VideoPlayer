@@ -167,28 +167,6 @@ export async function setAssetDuration(
   ]);
 }
 
-/**
- * Point a row at a different file on disk.
- *
- * For a rewrite that produced a new container: the row keeps its id, so the
- * thumbnail, the folder and the position it was given all survive, and only
- * what is being pointed at changes. file_name is left alone -- it is the
- * display name, which the gallery gave us and which the rewrite did not
- * touch.
- */
-export async function setAssetFile(
-  assetId: string,
-  privatePath: string,
-  size: number,
-): Promise<void> {
-  const db = await getDatabase();
-  await db.execute('UPDATE assets SET private_path = ?, size = ? WHERE id = ?', [
-    privatePath,
-    Math.round(size),
-    assetId,
-  ]);
-}
-
 export async function setAssetThumb(
   assetId: string,
   thumbPath: string,
