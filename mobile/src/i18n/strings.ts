@@ -52,30 +52,21 @@ const en = {
   'library.noRecent': 'Nothing imported yet.',
 
   // 2 New folder
-  'newFolder.title': '2 New folder',
-  'newFolder.desc':
-    'Name, optional cover photo, private toggle. Bottom sheet.',
-  'newFolder.todo': [
-    'Name field with duplicate check',
-    'Cover photo optional; falls back to the first item, changeable later',
-    'Private toggle — turning it on requires biometric unlock',
-    'Write to the Folder table: id / name / coverAssetId / isPrivate / createdAt',
-  ],
+  'newFolder.title': 'New folder',
+  'newFolder.nameLabel': 'Folder name',
+  'newFolder.namePlaceholder': 'Family gathering',
+  'newFolder.coverLabel': 'Cover photo (optional)',
+  'newFolder.coverAction': 'Choose a photo as the cover',
+  'newFolder.coverUnavailable':
+    'Nothing to choose from yet. Import photos first, then set a cover from the folder.',
+  'newFolder.privateTitle': 'Make it a private folder',
+  'newFolder.privateHint': 'Fingerprint or face check before it opens',
+  'newFolder.privateNotice':
+    'The lock itself is not built yet (MVP item 8). The folder is marked private and will ask for a check once it is.',
+  'newFolder.errorBody': 'Could not save the folder. Nothing was created.',
   'newFolder.create': 'Create',
 
   // 3 Folder contents
-  'folder.title': '3 Folder contents',
-  'folder.desc':
-    'Thumbnail grid for “{name}”. Selecting items reveals “Move to / Export to gallery / Delete” at the bottom.',
-  'folder.todo': [
-    'Thumbnail grid, duration badge on videos',
-    'Long-press to multi-select, bottom action bar',
-    '“⋯” menu: set as folder cover, rename, delete folder',
-    'Moving between folders only changes folderId — files never move',
-    'No playback entry point until the storage layer lands: the player is real now, and a made-up uri would only fail',
-  ],
-  'folder.viewPhoto': 'View a photo',
-  'folder.moveSelection': 'Move selection to… (sheet)',
 
   // 4 Move to folder
   'moveTo.title': '4 Move to folder',
@@ -158,6 +149,19 @@ const en = {
   'photo.meta': 'File info · dimensions · size · imported',
 
   // 9 Private folder unlock
+  'folder.counts': '{videos} videos · {photos} photos',
+  'folder.emptyTitle': 'This folder is empty',
+  'folder.emptyBody':
+    'Nothing has been filed here yet. The Import tab brings photos and videos in from the gallery once that flow is built (MVP item 7).',
+  'folder.errorTitle': 'Could not read this folder',
+  'folder.errorBody':
+    'The database would not answer. The folder and its files are untouched.',
+  'folder.todo': [
+    'Long-press to multi-select, with the bottom action bar',
+    '“Move to” and “Export to gallery” for the selection',
+    'Rename and delete the folder itself; the design has no artboard for these',
+    'Moving between folders only changes folderId — files never move',
+  ],
   'unlock.title': '9 Unlock private folder',
   'unlock.desc':
     "Fingerprint or face unlock, with the app passcode as a fallback. On success we replace this screen with the folder, so Back doesn't land here again.",
@@ -216,28 +220,19 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'library.recentSection': '最近添加',
   'library.noRecent': '还没有导入任何内容。',
 
-  'newFolder.title': '2 新建文件夹',
-  'newFolder.desc': '名称、可选封面照片、私密开关。底部弹层。',
-  'newFolder.todo': [
-    '名称输入,重名校验',
-    '封面照片可选,不选则自动用第一张,之后能改',
-    '私密开关,打开后需要生物识别验证',
-    '写入 Folder 表:id / name / coverAssetId / isPrivate / createdAt',
-  ],
+  'newFolder.title': '新建文件夹',
+  'newFolder.nameLabel': '文件夹名称',
+  'newFolder.namePlaceholder': '家庭聚会',
+  'newFolder.coverLabel': '封面照片(可选)',
+  'newFolder.coverAction': '选择照片作为封面',
+  'newFolder.coverUnavailable': '还没有可选的照片。先导入,再到文件夹里设封面。',
+  'newFolder.privateTitle': '设为私密文件夹',
+  'newFolder.privateHint': '打开前需要指纹或面部验证',
+  'newFolder.privateNotice':
+    '锁本身还没做(MVP 第 8 项)。文件夹会被标记为私密,等锁做好后才会真的要求验证。',
+  'newFolder.errorBody': '文件夹没能保存,什么都没有创建。',
   'newFolder.create': '创建',
 
-  'folder.title': '3 文件夹内容',
-  'folder.desc':
-    '「{name}」的缩略图网格。选中后底部出现「移动到 / 导出到相册 / 删除」。',
-  'folder.todo': [
-    '缩略图网格,视频角标显示时长',
-    '长按进入多选,底部操作条',
-    '「⋯」菜单:设为文件夹封面、重命名、删除文件夹',
-    '移动文件夹只改 folderId,不搬动真实文件',
-    '存储层到位前这里没有播放入口:播放器已经是真的,假 uri 只会失败',
-  ],
-  'folder.viewPhoto': '查看一张照片',
-  'folder.moveSelection': '移动选中项到…(弹层)',
 
   'moveTo.title': '4 移动到文件夹',
   'moveTo.desc': '选目标文件夹,或直接新建一个。底部弹层。',
@@ -309,6 +304,18 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'photo.surfaceHint': 'expo-image / fast-image\n双指缩放,超大图降采样',
   'photo.meta': '文件信息 · 尺寸 · 大小 · 导入时间',
 
+  'folder.counts': '{videos} 个视频 · {photos} 张照片',
+  'folder.emptyTitle': '这个文件夹是空的',
+  'folder.emptyBody':
+    '还没有任何内容归到这里。等导入流程做好(MVP 第 7 项),就能从「导入」页把相册里的照片和视频搬进来。',
+  'folder.errorTitle': '读不到这个文件夹',
+  'folder.errorBody': '数据库没有响应。文件夹和里面的文件都原封不动。',
+  'folder.todo': [
+    '长按进入多选,底部操作条',
+    '对选中项「移动到」和「导出到相册」',
+    '文件夹自身的重命名和删除;设计稿里没有这两项的画板',
+    '移动文件夹只改 folderId,不搬动真实文件',
+  ],
   'unlock.title': '9 私密文件夹验证',
   'unlock.desc':
     '指纹或面部解锁,可改用 App 密码。验证通过后会 replace 成文件夹内容,返回时不会退回这一屏。',

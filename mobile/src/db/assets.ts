@@ -174,3 +174,32 @@ export async function countByType(): Promise<{
   }
   return { videoCount, photoCount };
 }
+
+/**
+ * The same counts, for one folder. `null` means Uncategorised.
+ *
+ * A separate function rather than counting the rows listAssets returned,
+ * because that list is paged: it would report the page's makeup, not the
+ * folder's.
+ */
+export async function countByTypeInFolder(
+  folderId: string | null,
+): Promise<{ videoCount: number; photoCount: number }> {
+  const db = await getDatabase();
+  const folderSql =
+    folderId === null ? 'folder_id IS NULL' : 'folder_id = ?';
+  const result = await db.execute(
+    `SELECT type, COUNT(*) AS n FROM assets
+      WHERE ${folderSql}
+      GROUP BY type`,
+    folderId === null ? [] : [folderId],
+  );
+
+  let videoCount = 0;
+  let photoCount = 0;
+  for (const row of result.rows) {
+    if (row.type === 'video') videoCount = Number(row.n);
+    if (row.type === 'photo') photoCount = Number(row.n);
+  }
+  return { videoCount, photoCount };
+}

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   FlatList,
   Image,
@@ -7,7 +7,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { FilterChips, type FilterOption } from '../components/FilterChips';
@@ -49,25 +49,34 @@ export function LibraryScreen() {
    */
   const [failed, setFailed] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    loadLibrary(filter)
-      .then(next => {
-        if (!cancelled) {
-          setSnapshot(next);
-          setFailed(false);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setSnapshot(EMPTY_SNAPSHOT);
-          setFailed(true);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [filter]);
+  /**
+   * Re-read whenever the screen comes back into focus, not just when the
+   * filter changes. The new-folder sheet writes to the database and then
+   * simply closes, so without this the grid would still be showing what it
+   * read before the sheet opened. Returning from the folder screen after a
+   * rename or a delete is the same case.
+   */
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      loadLibrary(filter)
+        .then(next => {
+          if (!cancelled) {
+            setSnapshot(next);
+            setFailed(false);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setSnapshot(EMPTY_SNAPSHOT);
+            setFailed(true);
+          }
+        });
+      return () => {
+        cancelled = true;
+      };
+    }, [filter]),
+  );
 
   const filterOptions: readonly FilterOption[] = useMemo(
     () => [

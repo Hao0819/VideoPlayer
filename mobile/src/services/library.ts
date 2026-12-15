@@ -1,6 +1,8 @@
 import {
   countByType,
+  countByTypeInFolder,
   countUncategorised,
+  listAssets,
   listFolderSummaries,
   listRecent,
   type Asset,
@@ -118,6 +120,31 @@ export async function loadLibrary(
   return {
     folders,
     recent: recent.map(toMediaItem),
+    videoCount: counts.videoCount,
+    photoCount: counts.photoCount,
+  };
+}
+
+/**
+ * One folder's contents, for the folder screen.
+ *
+ * Pass null for Uncategorised. The screen holds the sentinel id that travels
+ * in navigation params, so translating it back to "no folder" happens here
+ * rather than in every caller.
+ */
+export async function loadFolderContents(folderId: string): Promise<{
+  items: readonly MediaItem[];
+  videoCount: number;
+  photoCount: number;
+}> {
+  const key = folderId === UNCATEGORISED_ID ? null : folderId;
+  const [assets, counts] = await Promise.all([
+    listAssets({ folderId: key, limit: 200 }),
+    countByTypeInFolder(key),
+  ]);
+
+  return {
+    items: assets.map(toMediaItem),
     videoCount: counts.videoCount,
     photoCount: counts.photoCount,
   };

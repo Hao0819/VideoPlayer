@@ -13,6 +13,7 @@ export {
   listAssets,
   listRecent,
   countByType,
+  countByTypeInFolder,
 } from './assets';
 
 export {
