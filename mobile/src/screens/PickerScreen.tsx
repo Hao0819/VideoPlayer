@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NoticeCard } from '../components/NoticeCard';
@@ -14,6 +14,9 @@ import {
 import { colors, fontSize, spacing } from '../theme';
 
 type Status = 'checking' | 'loading' | 'ready' | 'error';
+
+/** How many items one page asks for. The first screenful plus some headroom. */
+const PAGE_SIZE = 60;
 
 /**
  * Fire an async action without waiting for it.
@@ -31,17 +34,60 @@ export function PickerScreen() {
   const [access, setAccess] = useState<MediaAccess>('denied');
   const [status, setStatus] = useState<Status>('checking');
   const [items, setItems] = useState<readonly MediaItem[]>([]);
+  const [cursor, setCursor] = useState<string | undefined>(undefined);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
 
-  const fetchMedia = useCallback(async () => {
+  /**
+   * onEndReached fires several times for one flick, and state updates do not
+   * land in time to stop the repeats. A ref does, so only one page is ever in
+   * flight.
+   */
+  const loadingMoreRef = useRef(false);
+
+  const fetchFirstPage = useCallback(async () => {
     setStatus('loading');
+    loadingMoreRef.current = false;
     try {
-      const page = await loadMedia({ first: 60 });
+      const page = await loadMedia({ first: PAGE_SIZE });
       setItems(page.items);
+      setCursor(page.endCursor);
+      setHasMore(page.hasNextPage);
       setStatus('ready');
     } catch {
       setStatus('error');
     }
   }, []);
+
+  const loadMore = useCallback(() => {
+    if (loadingMoreRef.current) return;
+    if (status !== 'ready' || !hasMore || cursor === undefined) return;
+
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+
+    loadMedia({ first: PAGE_SIZE, after: cursor })
+      .then(page => {
+        setItems(prev => {
+          // camera-roll's cursor is an offset into the MediaStore query, so a
+          // photo taken mid-scroll shifts every row and can repeat an item.
+          // Duplicate uris would collide as FlatList keys, hence the filter.
+          const seen = new Set(prev.map(item => item.uri));
+          return [...prev, ...page.items.filter(item => !seen.has(item.uri))];
+        });
+        setCursor(page.endCursor);
+        setHasMore(page.hasNextPage);
+      })
+      .catch(() => {
+        // One bad page is not worth emptying the screen over. Stop paging and
+        // keep what is already loaded.
+        setHasMore(false);
+      })
+      .finally(() => {
+        loadingMoreRef.current = false;
+        setLoadingMore(false);
+      });
+  }, [cursor, hasMore, status]);
 
   const refresh = useCallback(async () => {
     const level = await checkMediaAccess();
@@ -49,10 +95,12 @@ export function PickerScreen() {
     if (level === 'denied') {
       setStatus('ready');
       setItems([]);
+      setCursor(undefined);
+      setHasMore(false);
       return;
     }
-    await fetchMedia();
-  }, [fetchMedia]);
+    await fetchFirstPage();
+  }, [fetchFirstPage]);
 
   useEffect(() => {
     fireAndForget(refresh);
@@ -76,9 +124,9 @@ export function PickerScreen() {
     const level = await requestMediaAccess();
     setAccess(level);
     if (level !== 'denied') {
-      await fetchMedia();
+      await fetchFirstPage();
     }
-  }, [fetchMedia]);
+  }, [fetchFirstPage]);
 
   const header = (
     <View style={styles.header}>
@@ -152,10 +200,24 @@ export function PickerScreen() {
     </View>
   );
 
+  const footer =
+    loadingMore ? (
+      <View style={styles.footer}>
+        <ActivityIndicator color={colors.accent} />
+        <Text style={styles.muted}>{t('picker.loadingMore')}</Text>
+      </View>
+    ) : items.length > 0 && !hasMore ? (
+      <View style={styles.footer}>
+        <Text style={styles.muted}>{t('picker.allLoaded')}</Text>
+      </View>
+    ) : null;
+
   return (
     <ThumbnailGrid
       items={items}
       header={header}
+      footer={footer}
+      onEndReached={loadMore}
       bottomInset={insets.bottom}
       empty={
         access !== 'denied' && status === 'ready' ? (
@@ -182,6 +244,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     paddingVertical: spacing.lg,
+  },
+  footer: {
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingTop: spacing.lg,
   },
   muted: {
     color: colors.textSecondary,

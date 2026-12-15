@@ -24,6 +24,7 @@ const COLUMNS = 3;
 export function ThumbnailGrid({
   items,
   header,
+  footer,
   empty,
   onPressItem,
   onEndReached,
@@ -31,6 +32,7 @@ export function ThumbnailGrid({
 }: {
   items: readonly MediaItem[];
   header?: React.ReactElement | null;
+  footer?: React.ReactElement | null;
   empty?: React.ReactElement | null;
   onPressItem?: (item: MediaItem) => void;
   onEndReached?: () => void;
@@ -62,6 +64,7 @@ export function ThumbnailGrid({
       numColumns={COLUMNS}
       // RN's types take an Element or undefined here, but not null
       ListHeaderComponent={header ?? undefined}
+      ListFooterComponent={footer ?? undefined}
       ListEmptyComponent={empty ?? undefined}
       onEndReached={onEndReached}
       onEndReachedThreshold={0.6}

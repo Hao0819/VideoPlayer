@@ -89,7 +89,6 @@ const en = {
     'Choose photos and videos, set the destination folder, toggle “Delete originals after import”.',
   'picker.todo': [
     'Multi-select on the grid',
-    'Paging: load more as the user scrolls',
     'Destination folder picker, can create one inline',
     'Toggle: delete originals after import',
   ],
@@ -111,6 +110,8 @@ const en = {
   'picker.empty': 'Nothing found in the gallery.',
   'picker.loaded': '{count} items loaded',
   'picker.reload': 'Reload',
+  'picker.loadingMore': 'Loading more...',
+  'picker.allLoaded': 'That is the whole gallery.',
   'picker.loadGallery': 'Read gallery now',
   'picker.notLoaded':
     'Permission is resolved. Nothing has been read from the gallery yet.',
@@ -241,7 +242,6 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'picker.desc': '选照片和视频,指定导入的文件夹,开关「导入后删除相册原件」。',
   'picker.todo': [
     '网格多选',
-    '分页:滚动到底自动加载',
     '目标文件夹选择器,可直接新建',
     '「导入后删除相册原件」开关',
   ],
@@ -262,6 +262,8 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'picker.empty': '相册里没有内容。',
   'picker.loaded': '已加载 {count} 项',
   'picker.reload': '重新加载',
+  'picker.loadingMore': '正在加载更多…',
+  'picker.allLoaded': '相册已经到底了。',
   'picker.loadGallery': '现在读取相册',
   'picker.notLoaded': '权限已确认。还没有读取相册内容。',
   'picker.errorTitle': '读取相册失败',
