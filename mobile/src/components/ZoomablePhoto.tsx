@@ -1,0 +1,204 @@
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import { Animated, StyleSheet } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+
+const MIN_SCALE = 1;
+const MAX_SCALE = 5;
+/** What a double tap zooms to from fully out. */
+const DOUBLE_TAP_SCALE = 2.5;
+
+type Props = {
+  uri: string;
+  width: number;
+  height: number;
+  /** The page being looked at. Only it responds, and leaving resets it. */
+  active: boolean;
+  /** A single tap, for the surrounding screen to show or hide its chrome. */
+  onTap: () => void;
+  /** Called when the photo starts or stops being zoomed in. */
+  onZoomChange: (zoomed: boolean) => void;
+};
+
+const clamp = (value: number, low: number, high: number) =>
+  Math.min(high, Math.max(low, value));
+
+/**
+ * One photo, pinched and dragged.
+ *
+ * Every gesture runs on the JS thread. Reanimated is what would move this to
+ * the UI thread, and it is a large native dependency to add for one screen;
+ * gesture-handler alone, which is here already for other reasons, is enough
+ * to read the fingers. The transforms go through Animated values rather than
+ * state so a pinch does not re-render the tree on every frame.
+ *
+ * The transform origin is the middle of the page, so a translation of zero
+ * is centred whatever the scale.
+ */
+export function ZoomablePhoto({
+  uri,
+  width,
+  height,
+  active,
+  onTap,
+  onZoomChange,
+}: Props) {
+  const scale = useRef(new Animated.Value(1)).current;
+  const x = useRef(new Animated.Value(0)).current;
+  const y = useRef(new Animated.Value(0)).current;
+
+  // The gestures need the current values to work from, and an Animated.Value
+  // cannot be read synchronously, so the same numbers are kept alongside.
+  const now = useRef({ scale: 1, x: 0, y: 0 });
+  const start = useRef({ scale: 1, x: 0, y: 0 });
+  const zoomed = useRef(false);
+
+  /**
+   * How far the picture may be pushed and still cover the page.
+   *
+   * Measured against the page rather than the picture inside it: the file's
+   * own proportions leave bars at the sides or the top, and this lets the
+   * drag reach into them. Being able to pull a little past the picture is a
+   * smaller fault than not being able to reach a corner of it.
+   */
+  const limit = useCallback(
+    (value: number, extent: number, atScale: number) => {
+      const slack = Math.max(0, (extent * atScale - extent) / 2);
+      return clamp(value, -slack, slack);
+    },
+    [],
+  );
+
+  const apply = useCallback(
+    (next: { scale: number; x: number; y: number }) => {
+      now.current = next;
+      scale.setValue(next.scale);
+      x.setValue(next.x);
+      y.setValue(next.y);
+
+      const isZoomed = next.scale > MIN_SCALE + 0.01;
+      if (isZoomed !== zoomed.current) {
+        zoomed.current = isZoomed;
+        onZoomChange(isZoomed);
+      }
+    },
+    [onZoomChange, scale, x, y],
+  );
+
+  const reset = useCallback(() => {
+    apply({ scale: 1, x: 0, y: 0 });
+  }, [apply]);
+
+  // Paging away puts the picture back as it was found. Coming back to a
+  // photo still blown up and half off the page would be a puzzle.
+  useEffect(() => {
+    if (!active) reset();
+  }, [active, reset]);
+
+  const gesture = useMemo(() => {
+    const pinch = Gesture.Pinch()
+      .onStart(() => {
+        start.current = { ...now.current };
+      })
+      .onUpdate(event => {
+        const next = clamp(
+          start.current.scale * event.scale,
+          MIN_SCALE,
+          MAX_SCALE,
+        );
+
+        // Hold whatever was under the fingers in place. A point p of the
+        // picture sits at p * scale + translate, so pinning the point that
+        // was under the focal gives this.
+        const focalX = event.focalX - width / 2;
+        const focalY = event.focalY - height / 2;
+        const ratio = next / start.current.scale;
+
+        apply({
+          scale: next,
+          x: limit(focalX - (focalX - start.current.x) * ratio, width, next),
+          y: limit(focalY - (focalY - start.current.y) * ratio, height, next),
+        });
+      })
+      .onEnd(() => {
+        // Pinching back to nothing snaps square rather than leaving the
+        // picture a hair off centre and the page refusing to turn.
+        if (now.current.scale <= MIN_SCALE + 0.01) reset();
+      })
+      .runOnJS(true);
+
+    const pan = Gesture.Pan()
+      .enabled(active)
+      .minPointers(1)
+      .maxPointers(2)
+      .onStart(() => {
+        start.current = { ...now.current };
+      })
+      .onUpdate(event => {
+        // Zoomed out, the page turn owns sideways movement, so this stays
+        // out of the way entirely.
+        if (now.current.scale <= MIN_SCALE + 0.01) return;
+        apply({
+          scale: now.current.scale,
+          x: limit(start.current.x + event.translationX, width, now.current.scale),
+          y: limit(start.current.y + event.translationY, height, now.current.scale),
+        });
+      })
+      .runOnJS(true);
+
+    const doubleTap = Gesture.Tap()
+      .numberOfTaps(2)
+      .onEnd(event => {
+        if (now.current.scale > MIN_SCALE + 0.01) {
+          reset();
+          return;
+        }
+        const next = DOUBLE_TAP_SCALE;
+        const focalX = event.x - width / 2;
+        const focalY = event.y - height / 2;
+        apply({
+          scale: next,
+          x: limit(focalX - focalX * next, width, next),
+          y: limit(focalY - focalY * next, height, next),
+        });
+      })
+      .runOnJS(true);
+
+    const singleTap = Gesture.Tap()
+      .numberOfTaps(1)
+      .onEnd(() => onTap())
+      .runOnJS(true);
+
+    return Gesture.Exclusive(
+      Gesture.Simultaneous(pinch, pan),
+      doubleTap,
+      singleTap,
+    );
+  }, [active, apply, height, limit, onTap, reset, width]);
+
+  return (
+    <GestureDetector gesture={gesture}>
+      <Animated.View style={[styles.page, { width, height }]}>
+        <Animated.Image
+          source={{ uri }}
+          resizeMode="contain"
+          style={[
+            styles.image,
+            { transform: [{ translateX: x }, { translateY: y }, { scale }] },
+          ]}
+        />
+      </Animated.View>
+    </GestureDetector>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  image: {
+    width: '100%',
+    height: '100%',
+  },
+});

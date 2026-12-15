@@ -19,6 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ActionSheet, type SheetAction } from '../components/ActionSheet';
+import { ZoomablePhoto } from '../components/ZoomablePhoto';
 import { useI18n } from '../i18n/I18nProvider';
 import { setFolderCover } from '../db';
 import { UNCATEGORISED_ID, loadFolderContents } from '../services/library';
@@ -49,13 +50,13 @@ function formatDate(ms: number): string {
  * strip at the bottom follows, because a viewer that can only show the item
  * you tapped makes you go back for every next one.
  *
- * Pinch to zoom is not here. It needs Reanimated, which is a native
- * dependency and another rebuild, so it is left until something else needs
- * one too.
+ * Pinch to zoom lives in ZoomablePhoto, a page at a time. The pager stops
+ * taking sideways drags while a photo is zoomed in, or dragging the picture
+ * would turn the page instead of moving it.
  */
 export function PhotoScreen({ route, navigation }: Props) {
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const { t } = useI18n();
   const { assetId, folderId } = route.params;
 
@@ -64,6 +65,13 @@ export function PhotoScreen({ route, navigation }: Props) {
   const [chrome, setChrome] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  /**
+   * Whether the photo on screen is zoomed in.
+   *
+   * The pager has to stop taking sideways drags while it is, or dragging a
+   * blown-up photo would turn the page instead of moving the picture.
+   */
+  const [zoomed, setZoomed] = useState(false);
   /** Pixel size per uri, read from the file; the database does not store it. */
   const [sizes, setSizes] = useState<Record<string, string>>({});
 
@@ -129,7 +137,13 @@ export function PhotoScreen({ route, navigation }: Props) {
   const onScrollEnd = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
       const next = Math.round(event.nativeEvent.contentOffset.x / width);
-      if (next !== index) setIndex(next);
+      if (next !== index) {
+        setIndex(next);
+        // The page that was zoomed is no longer the active one and resets
+        // itself, but the pager is told here: waiting for the child to call
+        // back would leave it unable to scroll for a frame.
+        setZoomed(false);
+      }
     },
     [index, width],
   );
@@ -159,21 +173,20 @@ export function PhotoScreen({ route, navigation }: Props) {
     });
   }, [current, folderId, navigation]);
 
+  const toggleChrome = useCallback(() => setChrome(on => !on), []);
+
   const renderPage = useCallback(
-    ({ item }: ListRenderItemInfo<MediaItem>) => (
-      <Pressable
-        style={[styles.page, { width }]}
-        onPress={() => setChrome(on => !on)}
-        accessibilityRole="imagebutton"
-        accessibilityLabel={item.filename}>
-        <Image
-          source={{ uri: item.uri }}
-          style={styles.image}
-          resizeMode="contain"
-        />
-      </Pressable>
+    ({ item, index: at }: ListRenderItemInfo<MediaItem>) => (
+      <ZoomablePhoto
+        uri={item.uri}
+        width={width}
+        height={height}
+        active={at === index}
+        onTap={toggleChrome}
+        onZoomChange={setZoomed}
+      />
     ),
-    [width],
+    [width, height, index, toggleChrome],
   );
 
   const meta = current
@@ -209,6 +222,7 @@ export function PhotoScreen({ route, navigation }: Props) {
         pagingEnabled
         showsHorizontalScrollIndicator={false}
         onMomentumScrollEnd={onScrollEnd}
+        scrollEnabled={!zoomed}
         getItemLayout={(_, i) => ({
           length: width,
           offset: width * i,
@@ -295,15 +309,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-  },
-  page: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  image: {
-    width: '100%',
-    height: '100%',
   },
   topBar: {
     flexDirection: 'row',
