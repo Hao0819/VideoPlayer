@@ -221,7 +221,8 @@ const en = {
   'unlock.promptSubtitle': 'to open {name}',
   'unlock.refused': 'Not unlocked. Try again, or go back.',
   'unlock.unavailable':
-    'This phone has no fingerprint or screen lock set up, so there is nothing to check against.',
+    'This phone has no fingerprint and no screen lock, so there is nothing to check you against. You can open the folder and take its lock off from the menu inside.',
+  'unlock.openAnyway': 'Open it anyway',
   'unlock.desc': 'This folder is locked. Unlock it to open it.',
   'unlock.confirm': 'Unlock',
 
@@ -423,7 +424,9 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'unlock.promptTitle': '验证身份',
   'unlock.promptSubtitle': '以打开「{name}」',
   'unlock.refused': '没有通过验证。可以再试一次,或者返回。',
-  'unlock.unavailable': '这台手机没有设置指纹或锁屏密码,没有东西可以用来验证。',
+  'unlock.unavailable':
+    '这台手机没有指纹,也没有锁屏密码,没有东西可以用来验证你的身份。可以直接打开,然后在里面的菜单取消加锁。',
+  'unlock.openAnyway': '直接打开',
   'unlock.desc': '这个文件夹已加锁,验证后才能打开。',
   'unlock.confirm': '验证',
 

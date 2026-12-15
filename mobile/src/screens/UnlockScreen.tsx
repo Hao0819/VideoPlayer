@@ -34,6 +34,22 @@ export function UnlockScreen({ route, navigation }: Props) {
   // replaces the first one mid-answer.
   const started = useRef(false);
 
+  const open = useCallback(() => {
+    navigation.replace('Folder', { folderId, name, locked: true });
+  }, [folderId, name, navigation]);
+
+  /**
+   * A way in when the phone has nothing left to check against.
+   *
+   * Removing the screen lock leaves BiometricManager with no credential and
+   * no sensor to offer, and "Remove the lock" lives inside the folder. With
+   * only Back on this screen the folder would be shut for good, and the only
+   * way to the files would be reinstalling the app, which deletes them all.
+   *
+   * Letting it open gives away less than it looks. Taking a phone's screen
+   * lock off means already being past it, so nothing that was still being
+   * guarded is lost -- whereas stranding the files is permanent.
+   */
   const ask = useCallback(async () => {
     if (asking) return;
     setAsking(true);
@@ -87,7 +103,14 @@ export function UnlockScreen({ route, navigation }: Props) {
         </Text>
       </View>
 
-      {!unavailable ? (
+      {unavailable ? (
+        <Pressable
+          onPress={open}
+          style={styles.action}
+          accessibilityRole="button">
+          <Text style={styles.actionLabel}>{t('unlock.openAnyway')}</Text>
+        </Pressable>
+      ) : (
         <Pressable
           onPress={ask}
           disabled={asking}
@@ -95,7 +118,7 @@ export function UnlockScreen({ route, navigation }: Props) {
           accessibilityRole="button">
           <Text style={styles.actionLabel}>{t('unlock.confirm')}</Text>
         </Pressable>
-      ) : null}
+      )}
 
       <Pressable
         onPress={navigation.goBack}
