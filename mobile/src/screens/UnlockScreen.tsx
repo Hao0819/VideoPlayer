@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useI18n } from '../i18n/I18nProvider';
-import { authenticate, canLock } from '../services/biometric';
+import { authenticate, lockStatus } from '../services/biometric';
 import { MIN_TOUCH, colors, fontSize, radius, spacing } from '../theme';
 import type { RootStackParamList } from '../navigation/types';
 
@@ -39,7 +39,7 @@ export function UnlockScreen({ route, navigation }: Props) {
     setAsking(true);
     setRefused(false);
 
-    if (!(await canLock())) {
+    if ((await lockStatus()) !== 'ok') {
       setUnavailable(true);
       setAsking(false);
       return;

@@ -93,6 +93,12 @@ const en = {
     'Locked. It asks before it opens, and stays off the library page.',
   'folder.nowOpen': 'Unlocked. It shows on the library page again.',
   'folder.privateFailed': 'Could not change the lock',
+  'folder.lockNeedsEnrolment':
+    'Set up a fingerprint, or a screen PIN or pattern, in the phone settings first. Without one there would be no way to open this folder again.',
+  'folder.lockNoHardware':
+    'This phone has no fingerprint or face hardware the app can use.',
+  'folder.lockUnavailable':
+    'The phone will not verify anyone right now, so this folder would not reopen. It reported: {reason}',
   'folder.reverse': 'Reverse the order',
   'folder.setCover': 'Set folder cover',
   'folder.chooseCover': 'Choose a cover',
@@ -302,6 +308,11 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'folder.nowPrivate': '已加锁。打开前会验证,内容也不再出现在资源库页。',
   'folder.nowOpen': '已取消加锁,会重新显示在资源库页。',
   'folder.privateFailed': '加锁状态没能改成',
+  'folder.lockNeedsEnrolment':
+    '请先在手机设置里录入指纹,或设置锁屏密码/图案。没有的话这个文件夹将没有办法再打开。',
+  'folder.lockNoHardware': '这台手机没有 App 能用的指纹或人脸硬件。',
+  'folder.lockUnavailable':
+    '手机现在不肯验证任何人,加了锁就打不开了。它给出的原因是:{reason}',
   'folder.reverse': '反转顺序',
   'folder.setCover': '设置封面',
   'folder.chooseCover': '选一项作为封面',

@@ -25,7 +25,8 @@ import {
   setFolderCover,
   setFolderPrivate,
 } from '../db';
-import { canLock } from '../services/biometric';
+import { lockStatus } from '../services/biometric';
+import type { LockStatus } from '../services/biometric';
 import { deleteAssets, exportToGallery } from '../services/assetActions';
 import {
   UNCATEGORISED_ID,
@@ -68,7 +69,7 @@ export function FolderScreen({ route, navigation }: Props) {
   const [choosingCover, setChoosingCover] = useState(false);
   const [reversed, setReversedState] = useState(false);
   const [isPrivate, setIsPrivate] = useState(route.params.locked === true);
-  const [lockable, setLockable] = useState(false);
+  const [lockable, setLockable] = useState<LockStatus | null>(null);
   const [busy, setBusy] = useState(false);
   // True until the folder has been read once. Without it the grid's empty
   // state is what the screen opens on, so a folder with things in it says
@@ -89,11 +90,12 @@ export function FolderScreen({ route, navigation }: Props) {
   // nothing to rename and nothing to delete.
   const isRealFolder = folderId !== UNCATEGORISED_ID;
 
-  // Whether this phone can ask at all. Offering to lock a folder that can
-  // then never be opened would be worse than not offering.
+  // Whether this phone can ask at all, and why not when it cannot. The
+  // option is shown either way: one that quietly is not there gives nobody a
+  // way to find out what the phone said.
   useEffect(() => {
     let live = true;
-    canLock().then(value => {
+    lockStatus().then(value => {
       if (live) setLockable(value);
     });
     return () => {
@@ -426,23 +428,35 @@ export function FolderScreen({ route, navigation }: Props) {
       },
     );
 
-    // Offered only where the phone can actually ask. A lock on a phone with
-    // no fingerprint and no screen lock is a folder nobody can open.
-    if (lockable) {
-      folderActions.push({
-        label: isPrivate ? t('folder.makeOpen') : t('folder.makePrivate'),
-        onPress: () => {
-          setMenuOpen(false);
-          const next = !isPrivate;
-          setFolderPrivate(folderId, next)
-            .then(() => {
-              setIsPrivate(next);
-              setNote(next ? t('folder.nowPrivate') : t('folder.nowOpen'));
-            })
-            .catch(() => setNote(t('folder.privateFailed')));
-        },
-      });
-    }
+    folderActions.push({
+      label: isPrivate ? t('folder.makeOpen') : t('folder.makePrivate'),
+      onPress: () => {
+        setMenuOpen(false);
+
+        // A lock on a phone that cannot verify anyone is a folder nobody can
+        // open, so it is refused -- but it says why, and taking an existing
+        // lock off is always allowed, or a folder locked on another phone
+        // would be stuck shut.
+        if (lockable !== 'ok' && !isPrivate) {
+          setNote(
+            lockable === 'none_enrolled'
+              ? t('folder.lockNeedsEnrolment')
+              : lockable === 'no_hardware'
+                ? t('folder.lockNoHardware')
+                : t('folder.lockUnavailable', { reason: lockable ?? 'pending' }),
+          );
+          return;
+        }
+
+        const next = !isPrivate;
+        setFolderPrivate(folderId, next)
+          .then(() => {
+            setIsPrivate(next);
+            setNote(next ? t('folder.nowPrivate') : t('folder.nowOpen'));
+          })
+          .catch(() => setNote(t('folder.privateFailed')));
+      },
+    });
 
     folderActions.push({
       label: t('folder.deleteFolder'),

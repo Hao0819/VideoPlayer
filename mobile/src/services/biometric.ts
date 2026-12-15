@@ -1,7 +1,25 @@
 import { NativeModules } from 'react-native';
 
+/**
+ * Whether the phone can ask, and why not when it cannot.
+ *
+ * 'ok' means it can. The rest come straight from BiometricManager, except
+ * 'unavailable', which is this file's own answer when the native side is not
+ * in the running build at all.
+ */
+export type LockStatus =
+  | 'ok'
+  | 'no_hardware'
+  | 'hw_unavailable'
+  | 'none_enrolled'
+  | 'update_required'
+  | 'unsupported'
+  | 'no_activity'
+  | 'unknown'
+  | 'unavailable';
+
 type BiometricNative = {
-  isAvailable(): Promise<boolean>;
+  status(): Promise<string>;
   authenticate(
     title: string,
     subtitle: string,
@@ -13,20 +31,36 @@ type BiometricNative = {
  * The lock on a private folder, over Android's own prompt.
  *
  * Optional, like the other native modules here: this file reloads on its own
- * while the native side only arrives with a rebuild. Missing, canLock is
- * false and the screen says the phone cannot do it -- which is also what an
- * phone with no sensor and no PIN gets, and is the honest answer in both
- * cases.
+ * while the native side only arrives with a rebuild.
  */
 const native = NativeModules.Biometric as BiometricNative | undefined;
 
-/** Whether this phone can ask at all: a sensor or a PIN, and one enrolled. */
-export async function canLock(): Promise<boolean> {
-  if (native === undefined) return false;
+const KNOWN: readonly LockStatus[] = [
+  'ok',
+  'no_hardware',
+  'hw_unavailable',
+  'none_enrolled',
+  'update_required',
+  'unsupported',
+  'no_activity',
+  'unknown',
+];
+
+/**
+ * Ask the phone whether it can verify anyone, and why not if it cannot.
+ *
+ * This used to answer a plain boolean and the folder menu hid the option on
+ * false. A feature that is silently not there leaves nobody, the user least
+ * of all, any way to find out what the phone actually said.
+ */
+export async function lockStatus(): Promise<LockStatus> {
+  if (native === undefined) return 'unavailable';
   try {
-    return await native.isAvailable();
+    const reported = await native.status();
+    const match = KNOWN.find(value => value === reported);
+    return match ?? 'unknown';
   } catch {
-    return false;
+    return 'unknown';
   }
 }
 
