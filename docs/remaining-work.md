@@ -26,6 +26,24 @@ Those tiles also drew the file itself, which for a video is an mp4 an
 `Image` cannot read -- every video in that row was a blank square. They use
 the thumbnail where there is one now.
 
+### Order within one import
+
+A batch used to come out backwards, with clumps of it scrambled. Two causes,
+both at display time rather than in the archive: `position` was ordered on but
+never written, so every row held its default of 0 and the column did nothing,
+leaving `imported_at DESC` as the only key -- which reverses a run. And
+`Date.now()` per file is accurate to the millisecond, so files in one run
+shared a value and had nothing left to order them; SQLite gives no guarantee
+for rows whose sort keys tie, which was shown by the same query answering
+`002 003` and then `003 002` once an index was added.
+
+Now one stamp covers a whole import and `position` carries the index within
+it, ordered `imported_at DESC, position ASC`. A newer import still comes
+first, and inside each one the order is the order it was handed: a zip's entry
+order, or the gallery selection. Rows imported before this keep the order they
+have -- what they were given is not recorded anywhere, so there is nothing to
+restore them from.
+
 ### Backing out of an import
 Leaving the screen stops the run after the file in flight, and a stopped run
 no longer asks to delete the originals. That request is a system dialog, so

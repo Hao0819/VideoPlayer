@@ -167,6 +167,17 @@ export async function importMedia(options: {
     await mkdir(MEDIA_DIR);
   }
 
+  /**
+   * One stamp for the whole run.
+   *
+   * Every row of this import ties on it, so position is what orders them, and
+   * the batch keeps the order it was handed -- the order of a zip's entries,
+   * or of the gallery selection. Per-file stamps gave the opposite: newest
+   * first within a run reverses it, and the files that shared a millisecond
+   * had nothing to order them at all.
+   */
+  const importedAt = Date.now();
+
   /** Originals whose copy is on disk, verified and recorded. */
   const deletable: string[] = [];
   let imported = 0;
@@ -215,6 +226,8 @@ export async function importMedia(options: {
         size: written.size,
         durationMs: item.durationMs,
         folderId: targetFolderId ?? undefined,
+        importedAt,
+        position: i,
       });
 
       report.stage = 'done';

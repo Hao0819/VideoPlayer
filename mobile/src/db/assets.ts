@@ -48,6 +48,17 @@ export async function insertAsset(input: {
   size?: number;
   durationMs?: number;
   folderId?: string;
+  /**
+   * One stamp for a whole import, rather than the moment each file landed.
+   *
+   * Date.now() per file is only accurate to the millisecond, so several files
+   * in one run share a value anyway, and rows that share it have nothing left
+   * to order them by. Stamping the run instead makes that deliberate: every
+   * row of one import ties, and position decides their order.
+   */
+  importedAt?: number;
+  /** Where this file came in the run, so a batch keeps the order it was given. */
+  position?: number;
 }): Promise<Asset> {
   const db = await getDatabase();
   const asset: Asset = {
@@ -58,13 +69,14 @@ export async function insertAsset(input: {
     size: input.size,
     durationMs: input.durationMs,
     folderId: input.folderId,
-    importedAt: Date.now(),
+    importedAt: input.importedAt ?? Date.now(),
   };
 
   await db.execute(
     `INSERT INTO assets
-       (id, type, file_name, private_path, size, duration_ms, folder_id, imported_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+       (id, type, file_name, private_path, size, duration_ms, folder_id,
+        imported_at, position)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       asset.id,
       asset.type,
@@ -74,6 +86,7 @@ export async function insertAsset(input: {
       asset.durationMs ?? null,
       asset.folderId ?? null,
       asset.importedAt,
+      input.position ?? 0,
     ],
   );
 
@@ -128,7 +141,7 @@ export async function listAssets(options: {
   const result = await db.execute(
     `SELECT * FROM assets
       WHERE ${folderSql}${typeSql}
-      ORDER BY position ASC, imported_at DESC
+      ORDER BY imported_at DESC, position ASC
       LIMIT ? OFFSET ?`,
     [
       ...folderParams,
@@ -197,7 +210,7 @@ export async function searchAssets(
   const result = await db.execute(
     `SELECT * FROM assets
       WHERE file_name LIKE ? ESCAPE '\\' AND ${NOT_PRIVATE}
-      ORDER BY imported_at DESC
+      ORDER BY imported_at DESC, position ASC
       LIMIT ?`,
     [`%${escaped}%`, limit],
   );
@@ -209,7 +222,7 @@ export async function listRecent(limit = 20): Promise<readonly Asset[]> {
   const result = await db.execute(
     `SELECT * FROM assets
       WHERE ${NOT_PRIVATE}
-      ORDER BY imported_at DESC
+      ORDER BY imported_at DESC, position ASC
       LIMIT ?`,
     [limit],
   );
