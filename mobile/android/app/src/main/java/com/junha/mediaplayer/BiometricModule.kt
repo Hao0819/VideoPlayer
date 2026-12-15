@@ -34,25 +34,45 @@ class BiometricModule(context: ReactApplicationContext) :
 
   override fun getName(): String = NAME
 
-  /**
-   * Best first. The device credential rides along wherever it is allowed, so
-   * a wet finger or an unenrolled sensor still leaves a way in; a lock with
-   * no way in is a folder nobody can open.
-   */
-  private val candidates =
-      listOf(
-          Authenticators.BIOMETRIC_STRONG or Authenticators.DEVICE_CREDENTIAL,
-          Authenticators.BIOMETRIC_WEAK or Authenticators.DEVICE_CREDENTIAL,
-          Authenticators.DEVICE_CREDENTIAL,
-          Authenticators.BIOMETRIC_STRONG,
-          Authenticators.BIOMETRIC_WEAK,
-      )
+  private fun works(manager: BiometricManager, authenticators: Int): Boolean =
+      manager.canAuthenticate(authenticators) == BiometricManager.BIOMETRIC_SUCCESS
 
-  /** The first combination this phone says it can actually use. */
-  private fun resolve(manager: BiometricManager): Int? =
-      candidates.firstOrNull {
-        manager.canAuthenticate(it) == BiometricManager.BIOMETRIC_SUCCESS
-      }
+  /**
+   * What to actually ask for on this phone.
+   *
+   * Asking for a biometric paired with the device credential looks like the
+   * obvious thing, and canAuthenticate agrees to it even when no finger is
+   * enrolled, because the credential alone satisfies the pair. The prompt
+   * then builds its fingerprint dialog, finds nothing to read, and takes it
+   * away again -- a half-second flash of a dialog before the PIN screen the
+   * user was always going to get.
+   *
+   * So the enrolment is settled first. A biometric that is really there gets
+   * paired with the credential, to leave a way in for a wet finger. Where
+   * none is enrolled, the credential is asked for on its own and no dialog
+   * is built.
+   */
+  private fun resolve(manager: BiometricManager): Int? {
+    val credential =
+        if (works(manager, Authenticators.DEVICE_CREDENTIAL)) {
+          Authenticators.DEVICE_CREDENTIAL
+        } else {
+          0
+        }
+
+    for (biometric in
+        listOf(Authenticators.BIOMETRIC_STRONG, Authenticators.BIOMETRIC_WEAK)) {
+      if (!works(manager, biometric)) continue
+
+      // Pairing is only supported from API 30, and a phone may still refuse
+      // a pair it is asked about, so the pair is checked rather than assumed.
+      val paired = biometric or credential
+      if (credential != 0 && works(manager, paired)) return paired
+      return biometric
+    }
+
+    return if (credential != 0) credential else null
+  }
 
   private fun reasonFor(code: Int): String =
       when (code) {
@@ -85,7 +105,13 @@ class BiometricModule(context: ReactApplicationContext) :
         promise.resolve("ok")
         return
       }
-      promise.resolve(reasonFor(manager.canAuthenticate(candidates[0])))
+      promise.resolve(
+          reasonFor(
+              manager.canAuthenticate(
+                  Authenticators.BIOMETRIC_STRONG or Authenticators.DEVICE_CREDENTIAL
+              )
+          )
+      )
     } catch (e: Exception) {
       promise.resolve("unknown")
     }
