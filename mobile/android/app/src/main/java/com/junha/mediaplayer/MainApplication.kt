@@ -1,6 +1,7 @@
 package com.junha.mediaplayer
 
 import android.app.Application
+import com.brentvatne.react.ReactNativeVideoManager
 import com.facebook.react.PackageList
 import com.facebook.react.ReactApplication
 import com.facebook.react.ReactHost
@@ -24,6 +25,10 @@ class MainApplication : Application(), ReactApplication {
     super.onCreate()
 
     loadReactNative(this)
+
+    // Before any <Video> exists, so every player it hands out is already set
+    // to seek to the nearest keyframe. See FastSeek.
+    ReactNativeVideoManager.getInstance().registerPlugin(FastSeek)
 
     // Must come after loadReactNative: RN installs its own uncaught
     // exception handler on startup, so installing ours first just gets it

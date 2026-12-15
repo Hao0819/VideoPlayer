@@ -124,6 +124,15 @@ dependencies {
     // needs to attach to.
     implementation("androidx.biometric:biometric:1.4.0")
 
+    // Only so FastSeek can implement react-native-video's plugin interface,
+    // whose methods take an ExoPlayer. compileOnly on purpose: the library
+    // declares media3 as 'implementation', so these classes do not reach this
+    // module's compile classpath, but they are in the app at runtime from the
+    // library's own dependency -- adding them again could pin a second,
+    // different version. Keep this in step with the media3 the library
+    // resolves, 1.8.0 at the time of writing.
+    compileOnly("androidx.media3:media3-exoplayer:1.8.0")
+
     if (hermesEnabled.toBoolean()) {
         implementation("com.facebook.react:hermes-android")
     } else {

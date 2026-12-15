@@ -66,6 +66,35 @@ over the surface: dragging the progress bar, and the double tap that pauses.
 Hit testing should give the bar its own touches, since it is a sibling drawn
 on top rather than a descendant, but that is reasoning rather than a test.
 
+### Dragging the progress bar answers at once
+Seeking felt one to three seconds behind: the sound arrived where the thumb
+was dropped and the picture followed later. Not the gesture layer, and not
+the TextureView. ExoPlayer seeks exactly by default --
+`SeekParameters.DEFAULT` is `EXACT`, read off the media3 bytecode rather
+than remembered -- so it finds the keyframe before the requested position and
+decodes forward to it a frame at a time. Audio has a sync point almost
+everywhere and starts immediately. The gap between the two is the whole of
+the lag.
+
+`CLOSEST_SYNC` stops at the nearest keyframe instead, so the picture appears
+at once and lands up to half a keyframe interval from where the thumb was let
+go. A response that is always immediate beats one that is always exact, which
+is why every phone player does it this way. A tolerance window was the other
+option and was turned down: snapping only when a keyframe happens to be close
+makes the lag unpredictable, and unpredictable is worse than consistently
+slow.
+
+react-native-video never sets these, but it does hand out the player, so
+`FastSeek` implements `RNVExoplayerPlugin` and sets it on each one as it is
+created. Nothing is patched or forked. media3 is `compileOnly` in the app
+module: the library declares it as `implementation` so it is absent from this
+module's compile classpath, while being present at runtime from the library
+itself -- declaring it normally risks pinning a second version.
+
+MPEG-TS files stay slow whatever is set. The format carries no index, so the
+position is estimated from the bitrate and the stream scanned for a sync
+point.
+
 ### Paging between photos, and comic mode
 Swiping to the next photo had stopped working, and the archive was not to
 blame for that either: the pan gesture added with pinch-to-zoom was enabled
