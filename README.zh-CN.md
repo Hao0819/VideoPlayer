@@ -2,10 +2,6 @@
 
 [English](README.md) · **简体中文**
 
-<p align="center">
-  <img src="docs/app_icon.png" alt="应用图标" width="160">
-</p>
-
 一个用 React Native 开发的 Android 私人媒体播放器和相册。它会把你导入的内容
 复制一份保存在应用自己的存储里,按文件夹整理,可以用手机的锁屏密码锁住某个
 文件夹,播放视频时的手势操作接近现在的流媒体应用。

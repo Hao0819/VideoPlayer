@@ -2,10 +2,6 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-<p align="center">
-  <img src="docs/app_icon.png" alt="App icon" width="160">
-</p>
-
 A private media player and photo library for Android, built with React Native.
 It keeps its own copy of what you import, organises it into folders, can lock
 a folder behind the phone's screen lock, and plays video with gestures that
