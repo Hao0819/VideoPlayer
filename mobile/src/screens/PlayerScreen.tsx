@@ -19,6 +19,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Video, {
+  ViewType,
   type OnLoadData,
   type OnProgressData,
   type VideoRef,
@@ -30,6 +31,7 @@ import {
   type Anchor,
   type PopoverOption,
 } from '../components/PickerPopover';
+import { ZoomableSurface } from '../components/ZoomableSurface';
 import { useI18n } from '../i18n/I18nProvider';
 import { setFolderCover } from '../db';
 import { UNCATEGORISED_ID, loadFolderContents } from '../services/library';
@@ -88,6 +90,23 @@ export function PlayerScreen({ route, navigation }: Props) {
   const { folderId } = route.params;
 
   const videoRef = useRef<VideoRef>(null);
+
+  /**
+   * The size of the picture area, for the zoom to clamp against.
+   *
+   * Measured rather than assumed: it is a 16:9 slice of the width inline and
+   * the whole window in full screen, and the two give very different room to
+   * push a magnified frame around in.
+   */
+  const [surface, setSurface] = useState({ width: 0, height: 0 });
+
+  const onSurfaceLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      const { width: w, height: h } = event.nativeEvent.layout;
+      setSurface(prev => (prev.width === w && prev.height === h ? prev : { width: w, height: h }));
+    },
+    [],
+  );
   const speedButtonRef = useRef<React.ComponentRef<typeof View>>(null);
 
   const [current, setCurrent] = useState<{
@@ -561,35 +580,44 @@ export function PlayerScreen({ route, navigation }: Props) {
         </View>
       ) : null}
 
-      <View style={fullscreen ? styles.surfaceFull : styles.surface}>
-        <Video
-          // A new player per item, rather than a new source in the old one.
-          key={`${uri}#${playToken}`}
-          ref={videoRef}
-          source={{ uri }}
-          style={StyleSheet.absoluteFill}
-          paused={paused}
-          rate={rate}
-          resizeMode="contain"
-          onLoad={onLoad}
-          onProgress={onProgress}
-          onEnd={onEnd}
-          onError={onError}
-          progressUpdateInterval={250}
-        />
-
+      <View
+        style={fullscreen ? styles.surfaceFull : styles.surface}
+        onLayout={onSurfaceLayout}>
         {/*
-          Over the video, not around it. ExoPlayer's surface swallows touches
-          on Android, so a Pressable wrapping the video never saw them and
-          tapping the picture did nothing. The controls are rendered after
-          this layer, so they take their own taps first.
+          The touches are taken here rather than by a layer over the top.
+          ExoPlayer's surface swallows them on Android, so something has to
+          sit in front of it either way; this also carries the transform, and
+          the controls still render after it and take their own taps first.
         */}
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          onPress={onSurfacePress}
-          accessibilityRole="button"
-          accessibilityLabel={t('player.surfaceHint')}
-        />
+        <ZoomableSurface
+          width={surface.width}
+          height={surface.height}
+          onTap={onSurfacePress}
+          resetKey={`${uri}#${playToken}#${fullscreen ? 'full' : 'inline'}`}
+          accessibilityLabel={t('player.surfaceHint')}>
+          <Video
+            // A new player per item, rather than a new source in the old one.
+            key={`${uri}#${playToken}`}
+            ref={videoRef}
+            source={{ uri }}
+            style={StyleSheet.absoluteFill}
+            paused={paused}
+            rate={rate}
+            resizeMode="contain"
+            // A SurfaceView is its own compositing layer and ignores a parent
+            // transform, so nothing above could scale it. A TextureView draws
+            // into the view tree and moves with it. The cost is a further
+            // composition pass on every frame, for every video, whether or
+            // not anyone zooms -- and the mode cannot be changed without
+            // rebuilding the player, which would restart playback.
+            viewType={ViewType.TEXTURE}
+            onLoad={onLoad}
+            onProgress={onProgress}
+            onEnd={onEnd}
+            onError={onError}
+            progressUpdateInterval={250}
+          />
+        </ZoomableSurface>
 
         {failed ? (
           <View style={styles.failure}>

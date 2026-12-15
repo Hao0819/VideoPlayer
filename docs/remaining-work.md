@@ -31,6 +31,41 @@ Those tiles also drew the file itself, which for a video is an mp4 an
 `Image` cannot read -- every video was a blank square. They use the
 thumbnail where there is one now.
 
+### Pinch to zoom on video
+ExoPlayer drew into a SurfaceView, which is its own compositing layer and
+ignores a parent transform -- nothing above it could have scaled it.
+`viewType={ViewType.TEXTURE}` moves it into the view tree, where it moves
+with its parent like anything else.
+
+That is a real cost, not a free switch: a TextureView adds a composition pass
+on every frame, for every video, whether or not anyone zooms. The mode cannot
+be changed without rebuilding the player, which would restart playback, so it
+cannot be turned on only when a pinch begins. If battery or 4K playback
+suffers noticeably, the answer is to make it a setting rather than to pick the
+other default blindly.
+
+No rebuild was needed after all. `viewType` is an `@ReactProp` on
+react-native-video's own view manager, registered at runtime and already in
+the installed app.
+
+The gestures live in `ZoomableSurface`, which wraps arbitrary children --
+the video surface cannot use `ZoomablePhoto`, which renders an `Image` of
+its own. The two now hold the same arithmetic. The photo could move onto the
+new component later; it was left alone deliberately, having only just been
+got working.
+
+It claims no double tap. The player reads one itself, as a pause, and a
+second opinion about what two taps mean would have taken that away. A tap is
+handed through exactly as the `Pressable` it replaced handed it through, so
+that logic is untouched. Zoom resets on a new video and on entering or
+leaving full screen, since the room to push a magnified frame around differs
+between a 16:9 slice and the whole window.
+
+Two things to watch when using it, both at risk from adding a gesture layer
+over the surface: dragging the progress bar, and the double tap that pauses.
+Hit testing should give the bar its own touches, since it is a sibling drawn
+on top rather than a descendant, but that is reasoning rather than a test.
+
 ### Paging between photos, and comic mode
 Swiping to the next photo had stopped working, and the archive was not to
 blame for that either: the pan gesture added with pinch-to-zoom was enabled
@@ -77,13 +112,6 @@ it used to appear over whatever screen the user had moved to, about an import
 they had walked away from. What was already copied and recorded stays.
 
 ## Larger
-
-### Pinch to zoom on video
-Photos have it. Video does not, and it is a different job: ExoPlayer draws
-into a SurfaceView on Android, which cannot be transformed, so it has to be
-moved to a TextureView first. The player's existing tap, double tap and
-full screen gestures then have to be arbitrated against the pinch. Needs a
-rebuild.
 
 ## Decided against
 
