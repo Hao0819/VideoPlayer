@@ -24,6 +24,12 @@ export const colors = {
   danger: '#FF7A7A',
   /** Text on an accent background */
   onAccent: '#1A0E06',
+  /** Letterbox behind the video picture */
+  videoSurface: '#1C2430',
+  /** Scrim behind the on-picture controls */
+  scrim: 'rgba(0,0,0,0.55)',
+  /** Unplayed part of the progress track */
+  track: 'rgba(255,255,255,0.3)',
 } as const;
 
 export const radius = {

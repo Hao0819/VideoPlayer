@@ -19,15 +19,6 @@ export function FolderScreen({ route, navigation }: Props) {
       todo={tl('folder.todo')}
       actions={[
         {
-          label: t('folder.playVideo'),
-          tone: 'accent',
-          onPress: () =>
-            navigation.navigate('Player', {
-              assetId: `${folderId}-video-1`,
-              title: t('player.sampleFile'),
-            }),
-        },
-        {
           label: t('folder.viewPhoto'),
           onPress: () =>
             navigation.navigate('Photo', {

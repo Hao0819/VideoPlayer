@@ -68,8 +68,8 @@ const en = {
     'Long-press to multi-select, bottom action bar',
     '“⋯” menu: set as folder cover, rename, delete folder',
     'Moving between folders only changes folderId — files never move',
+    'No playback entry point until the storage layer lands: the player is real now, and a made-up uri would only fail',
   ],
-  'folder.playVideo': 'Play a video',
   'folder.viewPhoto': 'View a photo',
   'folder.moveSelection': 'Move selection to… (sheet)',
 
@@ -134,16 +134,18 @@ const en = {
   'importing.done': 'Done → back to Library',
 
   // 7 Video playback
-  'player.surface': 'Video surface',
-  'player.surfaceHint':
-    'react-native-video (ExoPlayer)\nfalls back to the VLC core',
   'player.untitled': 'Untitled',
-  'player.decoder': 'Decoder: ExoPlayer, hardware',
   'player.speed': 'Speed',
-  'player.subtitles': 'Subtitles',
-  'player.audio': 'Audio',
-  'player.lock': 'Lock',
-  'player.sampleFile': 'sample.mkv',
+  'player.play': 'Play',
+  'player.pause': 'Pause',
+  'player.replay': 'Play again',
+  'player.seek': 'Seek',
+  'player.errorTitle': 'Cannot play this video',
+  'player.errorBody':
+    'media3 has no decoder for this file on this device. The VLC engine, due in the second half of stage 1, is meant for exactly this case.',
+  'player.engine': 'media3 / ExoPlayer',
+  'player.engineBody':
+    'The system engine. Subtitle and audio-track selection and the VLC fallback are not wired up yet.',
 
   // 8 Photo viewer
   'photo.surface': 'Photo',
@@ -224,8 +226,8 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
     '长按进入多选,底部操作条',
     '「⋯」菜单:设为文件夹封面、重命名、删除文件夹',
     '移动文件夹只改 folderId,不搬动真实文件',
+    '存储层到位前这里没有播放入口:播放器已经是真的,假 uri 只会失败',
   ],
-  'folder.playVideo': '播放一个视频',
   'folder.viewPhoto': '查看一张照片',
   'folder.moveSelection': '移动选中项到…(弹层)',
 
@@ -283,15 +285,17 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   ],
   'importing.done': '完成 → 回到资源库',
 
-  'player.surface': '视频画面',
-  'player.surfaceHint': 'react-native-video(ExoPlayer)\n失败时切 VLC 内核',
   'player.untitled': '未命名',
-  'player.decoder': '解码:ExoPlayer 硬解',
   'player.speed': '倍速',
-  'player.subtitles': '字幕',
-  'player.audio': '音轨',
-  'player.lock': '锁定',
-  'player.sampleFile': '示例视频.mkv',
+  'player.play': '播放',
+  'player.pause': '暂停',
+  'player.replay': '重新播放',
+  'player.seek': '拖动进度',
+  'player.errorTitle': '无法播放此视频',
+  'player.errorBody':
+    '这台设备上的 media3 没有对应解码器。阶段一后半段接入的 VLC 内核正是为这种情况准备的。',
+  'player.engine': 'media3 / ExoPlayer',
+  'player.engineBody': '系统内核。字幕、音轨选择和 VLC 兜底都还没接。',
 
   'photo.surface': '照片',
   'photo.surfaceHint': 'expo-image / fast-image\n双指缩放,超大图降采样',

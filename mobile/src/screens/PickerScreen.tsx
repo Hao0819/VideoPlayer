@@ -1,10 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { NoticeCard } from '../components/NoticeCard';
 import { ThumbnailGrid } from '../components/ThumbnailGrid';
 import { useI18n } from '../i18n/I18nProvider';
 import { loadMedia, type MediaItem } from '../services/mediaLibrary';
+import type { RootStackParamList } from '../navigation/types';
 import {
   checkMediaAccess,
   openAppSettings,
@@ -14,6 +17,8 @@ import {
 import { colors, fontSize, spacing } from '../theme';
 
 type Status = 'checking' | 'loading' | 'ready' | 'error';
+
+type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 /** How many items one page asks for. The first screenful plus some headroom. */
 const PAGE_SIZE = 60;
@@ -29,6 +34,7 @@ function fireAndForget(run: () => Promise<unknown>): void {
 
 export function PickerScreen() {
   const insets = useSafeAreaInsets();
+  const navigation = useNavigation<Nav>();
   const { t, tl } = useI18n();
 
   const [access, setAccess] = useState<MediaAccess>('denied');
@@ -119,6 +125,24 @@ export function PickerScreen() {
     });
     return () => sub.remove();
   }, [refresh]);
+
+  /**
+   * The gallery uri doubles as the asset id until an item is imported, so it
+   * is what the player and the viewer are handed.
+   */
+  const openItem = useCallback(
+    (item: MediaItem) => {
+      if (item.type === 'video') {
+        navigation.navigate('Player', {
+          assetId: item.uri,
+          title: item.filename,
+        });
+      } else {
+        navigation.navigate('Photo', { assetId: item.uri });
+      }
+    },
+    [navigation],
+  );
 
   const onGrant = useCallback(async () => {
     const level = await requestMediaAccess();
@@ -217,6 +241,7 @@ export function PickerScreen() {
       items={items}
       header={header}
       footer={footer}
+      onPressItem={openItem}
       onEndReached={loadMore}
       bottomInset={insets.bottom}
       empty={
