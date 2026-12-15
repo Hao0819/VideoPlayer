@@ -42,7 +42,6 @@ export type Folder = {
 
 export type LibrarySnapshot = {
   folders: readonly Folder[];
-  recent: readonly MediaItem[];
   videoCount: number;
   photoCount: number;
 };
@@ -110,9 +109,8 @@ function toFolder(summary: FolderSummary): Folder {
 export async function loadLibrary(
   filter: MediaFilter,
 ): Promise<LibrarySnapshot> {
-  const [summaries, recent, counts, uncategorised] = await Promise.all([
+  const [summaries, counts, uncategorised] = await Promise.all([
     listFolderSummaries(filter),
-    listRecent(20),
     countByType(),
     countUncategorised(filter),
   ]);
@@ -134,7 +132,6 @@ export async function loadLibrary(
 
   return {
     folders,
-    recent: recent.map(toMediaItem),
     videoCount: counts.videoCount,
     photoCount: counts.photoCount,
   };
@@ -172,6 +169,19 @@ export async function fillThumbnails(folderId: string): Promise<boolean> {
  * blank term returns nothing rather than everything, so clearing the field
  * empties the results instead of dumping the whole library into them.
  */
+/**
+ * Lately imported items for the screen that shows them.
+ *
+ * A longer list than the library ever carried: that was a strip of the last
+ * few, this is the reason the screen exists.
+ */
+export async function loadRecent(
+  limit = 120,
+): Promise<readonly MediaItem[]> {
+  const assets = await listRecent(limit);
+  return assets.map(toMediaItem);
+}
+
 export async function searchLibrary(
   term: string,
 ): Promise<readonly MediaItem[]> {

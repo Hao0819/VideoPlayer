@@ -52,12 +52,10 @@ const en = {
   'library.noFolders': 'No folders yet',
   'library.noFoldersBody':
     'Create one, or bring photos and videos in from the Import tab. Everything stays on this device.',
-  'library.recentSection': 'Recently added',
   'library.searchPlaceholder': 'Search by file name',
   'library.searchClose': 'Close search',
   'library.resultsSection': 'Results',
   'library.noResults': 'Nothing matches that name.',
-  'library.noRecent': 'Nothing imported yet.',
 
   // 2 New folder
   'newFolder.title': 'New folder',
@@ -86,6 +84,7 @@ const en = {
   'moveTo.failed': 'The move did not go through. Nothing was moved.',
   'photo.setCover': 'Set as folder cover',
   'photo.moveTo': 'Move to folder',
+  'photo.comicMode': 'Comic mode',
   'photo.coverSet': 'Folder cover updated',
   'photo.coverFailed': 'Could not set the cover',
   'folder.selectedCount': '{count} selected',
@@ -247,6 +246,10 @@ const en = {
   // 10 Settings
   'settings.title': '10 Settings',
   'settings.desc': 'Security, playback, storage, about.',
+  'settings.recent': 'Recently added',
+  'settings.recentHint': 'Everything imported lately, newest first',
+  'recent.title': 'Recently added',
+  'recent.empty': 'Nothing has been imported yet.',
   'settings.language': 'Language',
   'settings.languageHint':
     'Applies immediately and is remembered the next time you open the app.',
@@ -291,12 +294,10 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'library.noFolders': '还没有文件夹',
   'library.noFoldersBody':
     '新建一个,或者从「导入」页把照片和视频搬进来。所有内容都留在这台设备上。',
-  'library.recentSection': '最近添加',
   'library.searchPlaceholder': '按文件名搜索',
   'library.searchClose': '关闭搜索',
   'library.resultsSection': '搜索结果',
   'library.noResults': '没有匹配这个名字的文件。',
-  'library.noRecent': '还没有导入任何内容。',
 
   'newFolder.title': '新建文件夹',
   'newFolder.nameLabel': '文件夹名称',
@@ -321,6 +322,7 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'moveTo.failed': '移动没有成功,什么都没动。',
   'photo.setCover': '设为文件夹封面',
   'photo.moveTo': '移动到文件夹',
+  'photo.comicMode': '漫画模式',
   'photo.coverSet': '封面已更新',
   'photo.coverFailed': '设置封面失败',
   'folder.selectedCount': '已选 {count} 项',
@@ -463,6 +465,10 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
 
   'settings.title': '10 设置',
   'settings.desc': '安全、播放、存储、关于。',
+  'settings.recent': '最近添加',
+  'settings.recentHint': '最近导入的全部内容,新的在前',
+  'recent.title': '最近添加',
+  'recent.empty': '还没有导入任何内容。',
   'settings.language': '语言',
   'settings.languageHint': '立即生效,下次打开 App 时会记住这个选择。',
   'settings.todo': [

@@ -21,6 +21,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ActionSheet, type SheetAction } from '../components/ActionSheet';
 import { ZoomablePhoto } from '../components/ZoomablePhoto';
 import { useI18n } from '../i18n/I18nProvider';
+import { isComicOn, setComicOn } from '../services/playbackPrefs';
 import { setFolderCover } from '../db';
 import { UNCATEGORISED_ID, loadFolderContents } from '../services/library';
 import { applyOrder, isReversed } from '../services/folderOrder';
@@ -72,6 +73,29 @@ export function PhotoScreen({ route, navigation }: Props) {
    * blown-up photo would turn the page instead of moving the picture.
    */
   const [zoomed, setZoomed] = useState(false);
+
+  /**
+   * Read as pages rather than paged sideways.
+   *
+   * Up goes back and down goes on, and so do taps on the left and right
+   * thirds. Sideways swiping is switched off while it is on, so one movement
+   * does not mean two things.
+   */
+  const [comic, setComic] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    isComicOn()
+      .then(on => {
+        if (live) setComic(on);
+      })
+      .catch(() => {
+        // Left off, which is the default.
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
   /** Pixel size per uri, read from the file; the database does not store it. */
   const [sizes, setSizes] = useState<Record<string, string>>({});
 
@@ -175,6 +199,26 @@ export function PhotoScreen({ route, navigation }: Props) {
 
   const toggleChrome = useCallback(() => setChrome(on => !on), []);
 
+  /**
+   * Turn one page.
+   *
+   * The index is set here rather than left to onMomentumScrollEnd, which does
+   * not reliably report a scroll this code started rather than a finger.
+   */
+  const goTo = useCallback(
+    (delta: number) => {
+      const next = Math.min(items.length - 1, Math.max(0, index + delta));
+      if (next === index) return;
+      setIndex(next);
+      setZoomed(false);
+      pagerRef.current?.scrollToIndex({ index: next, animated: true });
+    },
+    [index, items.length],
+  );
+
+  const goPrevious = useCallback(() => goTo(-1), [goTo]);
+  const goNext = useCallback(() => goTo(1), [goTo]);
+
   const renderPage = useCallback(
     ({ item, index: at }: ListRenderItemInfo<MediaItem>) => (
       <ZoomablePhoto
@@ -184,9 +228,11 @@ export function PhotoScreen({ route, navigation }: Props) {
         active={at === index}
         onTap={toggleChrome}
         onZoomChange={setZoomed}
+        onPrevious={comic ? goPrevious : undefined}
+        onNext={comic ? goNext : undefined}
       />
     ),
-    [width, height, index, toggleChrome],
+    [width, height, index, toggleChrome, comic, goPrevious, goNext],
   );
 
   const meta = current
@@ -208,6 +254,18 @@ export function PhotoScreen({ route, navigation }: Props) {
   if (current?.assetId) {
     menuActions.push({ label: t('photo.moveTo'), onPress: onMove });
   }
+  menuActions.push({
+    label: t('photo.comicMode'),
+    selected: comic,
+    onPress: () => {
+      const next = !comic;
+      setComic(next);
+      setMenuOpen(false);
+      setComicOn(next).catch(() => {
+        // It is on for this sitting either way; only remembering it failed.
+      });
+    },
+  });
 
   return (
     <View style={styles.root}>
@@ -222,7 +280,9 @@ export function PhotoScreen({ route, navigation }: Props) {
         pagingEnabled
         showsHorizontalScrollIndicator={false}
         onMomentumScrollEnd={onScrollEnd}
-        scrollEnabled={!zoomed}
+        // Sideways paging steps aside in comic mode: the photo reads the
+        // swipes and the edge taps itself.
+        scrollEnabled={!zoomed && !comic}
         getItemLayout={(_, i) => ({
           length: width,
           offset: width * i,

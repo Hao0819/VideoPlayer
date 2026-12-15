@@ -66,6 +66,9 @@ export type RootStackParamList = {
     deleteOriginals: boolean;
   };
 
+  /** Lately imported, reached from Settings rather than shown on the library */
+  Recent: undefined;
+
   /** 2 New folder, bottom sheet */
   NewFolder: undefined;
   /**

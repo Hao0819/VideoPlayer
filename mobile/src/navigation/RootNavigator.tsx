@@ -2,6 +2,7 @@ import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { FolderScreen } from '../screens/FolderScreen';
 import { ImportingScreen } from '../screens/ImportingScreen';
+import { RecentScreen } from '../screens/RecentScreen';
 import { MoveToScreen } from '../screens/MoveToScreen';
 import { NewFolderScreen } from '../screens/NewFolderScreen';
 import { PhotoScreen } from '../screens/PhotoScreen';
@@ -38,6 +39,7 @@ export function RootNavigator() {
         }}>
         <Stack.Screen name="Folder" component={FolderScreen} />
         <Stack.Screen name="Importing" component={ImportingScreen} />
+        <Stack.Screen name="Recent" component={RecentScreen} />
       </Stack.Group>
 
       <Stack.Group

@@ -17,14 +17,36 @@ dropped, since a slower query for "ab" could otherwise land after the one for
 time, so one field answers both "where is that file" and "where is that
 folder".
 
-### "Recently added" is tappable
+### "Recently added" is its own screen
+It was a strip on the library, which put the last few pictures on the front
+page whether or not anyone had asked to see them. It is reached from Settings
+now, so looking at them is a decision, and `loadLibrary` no longer queries
+for them at all.
+
 Each tile opens the player or the photo viewer in the folder the item lives
 in, so paging through its neighbours still works. Items in no folder use the
 Uncategorised id, as every other screen does.
 
 Those tiles also drew the file itself, which for a video is an mp4 an
-`Image` cannot read -- every video in that row was a blank square. They use
-the thumbnail where there is one now.
+`Image` cannot read -- every video was a blank square. They use the
+thumbnail where there is one now.
+
+### Paging between photos, and comic mode
+Swiping to the next photo had stopped working, and the archive was not to
+blame for that either: the pan gesture added with pinch-to-zoom was enabled
+on every photo, and a gesture that is enabled claims the touch even when its
+handler returns straight away, so the pager never saw the drag. It is
+switched off entirely until there is something to move.
+
+Comic mode, off unless turned on from the photo menu, reads pages instead:
+a swipe up goes back and a swipe down goes on, as does a tap on the left or
+right third, with the middle still showing and hiding the chrome. Sideways
+paging is disabled while it is on, so one movement never means two things.
+The swipes and taps are read inside `ZoomablePhoto` rather than by a layer
+over the top, which would have taken the pinch and the double tap with it.
+
+Up for back and down for on is the reverse of an ordinary vertical pager,
+and is what was asked for; it is two lines to flip.
 
 ### Order within one import
 

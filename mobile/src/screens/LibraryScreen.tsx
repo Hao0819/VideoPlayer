@@ -32,7 +32,6 @@ type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 const EMPTY_SNAPSHOT: LibrarySnapshot = {
   folders: [],
-  recent: [],
   videoCount: 0,
   photoCount: 0,
 };
@@ -321,7 +320,7 @@ export function LibraryScreen() {
   );
 
   /**
-   * One tile, for the recent row and for search results alike.
+   * One search result.
    *
    * A video is not its own picture -- an Image cannot read a frame out of an
    * mp4 -- so the thumbnail is used wherever there is one. Using the file
@@ -334,15 +333,15 @@ export function LibraryScreen() {
         onPress={() => openItem(item)}
         accessibilityRole="button"
         accessibilityLabel={item.filename}
-        style={({ pressed }) => [styles.recentItem, pressed && styles.pressed]}>
+        style={({ pressed }) => [styles.tile, pressed && styles.pressed]}>
         <Image
           source={{ uri: item.thumbUri ?? item.uri }}
-          style={styles.recentImage}
+          style={styles.tileImage}
           resizeMode="cover"
         />
         {item.type === 'video' && item.durationMs !== undefined ? (
-          <View style={styles.recentBadge}>
-            <Text style={styles.recentBadgeText}>
+          <View style={styles.tileBadge}>
+            <Text style={styles.tileBadgeText}>
               {formatDuration(item.durationMs)}
             </Text>
           </View>
@@ -356,7 +355,7 @@ export function LibraryScreen() {
   // vertical list inside this vertical list would take the scrolling away
   // from it, and there are at most sixty of them.
   const footer = searching ? (
-    <View style={styles.recentSection}>
+    <View style={styles.resultsSection}>
       <Text style={styles.sectionTitle}>{t('library.resultsSection')}</Text>
       {results.length > 0 ? (
         <View style={styles.resultsWrap}>{results.map(renderTile)}</View>
@@ -368,23 +367,7 @@ export function LibraryScreen() {
         </Text>
       )}
     </View>
-  ) : (
-    <View style={styles.recentSection}>
-      <Text style={styles.sectionTitle}>{t('library.recentSection')}</Text>
-      {snapshot.recent.length > 0 ? (
-        <FlatList
-          horizontal
-          data={snapshot.recent as MediaItem[]}
-          keyExtractor={item => item.uri}
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.recentRow}
-          renderItem={({ item }) => renderTile(item)}
-        />
-      ) : (
-        <Text style={styles.muted}>{t('library.noRecent')}</Text>
-      )}
-    </View>
-  );
+  ) : undefined;
 
   // While searching, the grid narrows to folders whose name matches too, so
   // one field answers both "where is that file" and "where is that folder".
@@ -537,11 +520,8 @@ const styles = StyleSheet.create({
     fontSize: fontSize.label,
     lineHeight: 20,
   },
-  recentSection: {
+  resultsSection: {
     marginTop: spacing.lg,
-    gap: 10,
-  },
-  recentRow: {
     gap: 10,
   },
   resultsWrap: {
@@ -563,18 +543,18 @@ const styles = StyleSheet.create({
     fontSize: 24,
     lineHeight: 26,
   },
-  recentItem: {
+  tile: {
     width: 108,
     height: 80,
     borderRadius: 10,
     overflow: 'hidden',
     backgroundColor: colors.card,
   },
-  recentImage: {
+  tileImage: {
     width: '100%',
     height: '100%',
   },
-  recentBadge: {
+  tileBadge: {
     position: 'absolute',
     right: 6,
     bottom: 6,
@@ -583,7 +563,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     backgroundColor: 'rgba(0,0,0,0.65)',
   },
-  recentBadgeText: {
+  tileBadgeText: {
     color: colors.textPrimary,
     fontSize: fontSize.caption,
     fontVariant: ['tabular-nums'],

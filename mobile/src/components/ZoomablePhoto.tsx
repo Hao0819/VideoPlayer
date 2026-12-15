@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Animated, StyleSheet } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
@@ -6,6 +12,12 @@ const MIN_SCALE = 1;
 const MAX_SCALE = 5;
 /** What a double tap zooms to from fully out. */
 const DOUBLE_TAP_SCALE = 2.5;
+
+/** How far a finger must travel before it counts as a page turn, in points. */
+const SWIPE = 60;
+
+/** The share of the width at each edge that turns a page in comic mode. */
+const EDGE = 1 / 3;
 
 type Props = {
   uri: string;
@@ -17,6 +29,16 @@ type Props = {
   onTap: () => void;
   /** Called when the photo starts or stops being zoomed in. */
   onZoomChange: (zoomed: boolean) => void;
+  /**
+   * Comic mode: turn the page from here instead of from the pager.
+   *
+   * Given together or not at all. Present, this component reads the vertical
+   * swipes and the two edge taps itself, because every gesture on this photo
+   * has to be arbitrated in one place -- a transparent layer over the top
+   * would take the pinch and the double tap with it.
+   */
+  onPrevious?: () => void;
+  onNext?: () => void;
 };
 
 const clamp = (value: number, low: number, high: number) =>
@@ -41,7 +63,11 @@ export function ZoomablePhoto({
   active,
   onTap,
   onZoomChange,
+  onPrevious,
+  onNext,
 }: Props) {
+  // Both handlers or neither; one alone would turn the page one way only.
+  const comic = onPrevious !== undefined && onNext !== undefined;
   const scale = useRef(new Animated.Value(1)).current;
   const x = useRef(new Animated.Value(0)).current;
   const y = useRef(new Animated.Value(0)).current;
@@ -56,6 +82,17 @@ export function ZoomablePhoto({
   const pinchStart = useRef({ scale: 1, x: 0, y: 0 });
   const panStart = useRef({ scale: 1, x: 0, y: 0 });
   const zoomed = useRef(false);
+
+  /**
+   * The same fact as the ref, kept as state so the gestures are rebuilt.
+   *
+   * The pan has to be switched off entirely while the picture fits, not just
+   * made to do nothing: a gesture that is enabled claims the touch even if
+   * its handler returns straight away, and that is what stopped the page
+   * turn. The ref alone could not do this -- changing it does not rebuild
+   * anything, so the pan stayed enabled whatever it said.
+   */
+  const [zoomedIn, setZoomedIn] = useState(false);
 
   /**
    * How far the picture may be pushed and still cover the page.
@@ -83,6 +120,7 @@ export function ZoomablePhoto({
       const isZoomed = next.scale > MIN_SCALE + 0.01;
       if (isZoomed !== zoomed.current) {
         zoomed.current = isZoomed;
+        setZoomedIn(isZoomed);
         onZoomChange(isZoomed);
       }
     },
@@ -132,7 +170,12 @@ export function ZoomablePhoto({
       .runOnJS(true);
 
     const pan = Gesture.Pan()
-      .enabled(active)
+      // Only once there is something to move, or in comic mode, where this
+      // is what reads the page turn. While the picture fits the page and the
+      // pager owns sideways movement, an enabled pan would take the touch
+      // whether or not it did anything with it -- which is what stopped the
+      // page turn working at all.
+      .enabled(active && (zoomedIn || comic))
       // One finger only. Two fingers are a pinch, and the pinch already
       // moves the picture by holding the point under them; a pan running
       // alongside would be a second opinion about where that picture goes.
@@ -142,8 +185,8 @@ export function ZoomablePhoto({
         panStart.current = { ...now.current };
       })
       .onUpdate(event => {
-        // Zoomed out, the page turn owns sideways movement, so this stays
-        // out of the way entirely.
+        // In comic mode, a photo that fits the page does not follow the
+        // finger: the swipe is a page turn, decided when it ends.
         if (now.current.scale <= MIN_SCALE + 0.01) return;
         apply({
           scale: now.current.scale,
@@ -158,6 +201,19 @@ export function ZoomablePhoto({
             now.current.scale,
           ),
         });
+      })
+      .onEnd(event => {
+        if (!comic || now.current.scale > MIN_SCALE + 0.01) return;
+        // Mostly vertical, or it was a sideways movement that means nothing
+        // here. Up goes back, down goes on.
+        if (
+          Math.abs(event.translationY) < SWIPE ||
+          Math.abs(event.translationY) <= Math.abs(event.translationX)
+        ) {
+          return;
+        }
+        if (event.translationY < 0) onPrevious?.();
+        else onNext?.();
       })
       .runOnJS(true);
 
@@ -181,7 +237,13 @@ export function ZoomablePhoto({
 
     const singleTap = Gesture.Tap()
       .numberOfTaps(1)
-      .onEnd(() => onTap())
+      .onEnd(event => {
+        // The middle still shows and hides the chrome, so there is somewhere
+        // to tap that is not a page turn.
+        if (comic && event.x < width * EDGE) onPrevious?.();
+        else if (comic && event.x > width * (1 - EDGE)) onNext?.();
+        else onTap();
+      })
       .runOnJS(true);
 
     return Gesture.Exclusive(
@@ -189,7 +251,19 @@ export function ZoomablePhoto({
       doubleTap,
       singleTap,
     );
-  }, [active, apply, height, limit, onTap, reset, width]);
+  }, [
+    active,
+    apply,
+    comic,
+    height,
+    limit,
+    onNext,
+    onPrevious,
+    onTap,
+    reset,
+    width,
+    zoomedIn,
+  ]);
 
   return (
     <GestureDetector gesture={gesture}>
