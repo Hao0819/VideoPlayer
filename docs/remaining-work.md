@@ -134,6 +134,30 @@ order, or the gallery selection. Rows imported before this keep the order they
 have -- what they were given is not recorded anywhere, so there is nothing to
 restore them from.
 
+### Picking a zip off the phone
+The second of the two ways into the zip import, and the one that was left
+undone. A share covers a zip that arrives in a chat or a mail; it does not
+cover one already sitting in storage, because the share filters leave out
+`application/octet-stream` and several file managers send exactly that, so
+those apps never offer this one at all.
+
+No native code and no rebuild: `pickFile` is part of `react-native-fs`,
+which has been a dependency since the first import landed, and it is backed by
+`ACTION_OPEN_DOCUMENT` -- the contract the manifest comment wanted for
+persistable access. Cancelling resolves with an empty list rather than
+rejecting, so backing out is not an error. `ZipModule.extract` already opens
+its input through `contentResolver`, so a `content://` uri from the picker
+needs nothing special.
+
+octet-stream is accepted by the picker although the share filters refuse it.
+The objection there was share-sheet pollution for every file Android cannot
+identify, and none of that applies to a file the user walked to and chose; a
+wrong pick is read, found to hold no media, and reported as such.
+
+The destination chosen in the bar applies to a zip as much as to a gallery
+pick. The zip is left where it is -- not a MediaStore item, so it could not be
+removed anyway.
+
 ### Backing out of an import
 Leaving the screen stops the run after the file in flight, and a stopped run
 no longer asks to delete the originals. That request is a system dialog, so
@@ -176,8 +200,8 @@ from next time, not the container swap, which was never the hard part.
 
 ## Decided against
 
-The owner ruled both of these out on 2026-12-15. They are written down so
-they are not picked up again as oversights.
+The owner ruled these out on 2026-12-15. They are written down so they are
+not picked up again as oversights.
 
 ### Subtitle and audio track selection
 Not wanted. `react-native-video` exposes the tracks and the player could
@@ -191,6 +215,18 @@ The consequence is deliberate and worth stating plainly: anything this phone
 has no decoder for will never play here. AV1 above all, since the chipset
 has no hardware support for it. `onError` showing a message is the final
 behaviour for those, not a placeholder.
+
+### Encrypted zip archives
+Not wanted. `java.util.zip` cannot read a password-protected or
+AES-encrypted archive and zip4j is a real dependency. The behaviour stays as
+it is: every entry fails, and the screen says nothing could be read and that
+it may be password protected, rather than claiming the zip was empty.
+
+### Checking an imported file is the kind it claims to be
+Not wanted. The 3.4 GB item that came in as video/mp4 behind a PNG header
+would have been caught by reading the first bytes and comparing them with the
+declared type, for the cost of one short read. Raised and declined; an import
+goes on trusting what the gallery reports.
 
 ## Not yet exercised
 

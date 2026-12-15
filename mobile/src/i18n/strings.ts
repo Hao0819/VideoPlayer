@@ -166,6 +166,9 @@ const en = {
   'picker.title': 'Pick from gallery',
   'picker.clear': 'Clear',
   'picker.selectedCount': '{count} selected',
+  'picker.fromZip': 'Import a zip instead',
+  'picker.fromZipHint':
+    'Pick a zip off the phone. The pictures and videos inside it are imported; everything else is skipped.',
   'picker.importTo': 'Import into',
   'picker.chooseFolder': 'Import into',
   'picker.newFolder': '+ New folder',
@@ -397,6 +400,9 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'picker.title': '从相册选择',
   'picker.clear': '清空',
   'picker.selectedCount': '已选 {count} 项',
+  'picker.fromZip': '改为导入压缩包',
+  'picker.fromZipHint':
+    '从手机里选一个 zip。里面的图片和视频会被导入，其余跳过。',
   'picker.importTo': '导入到',
   'picker.chooseFolder': '导入到',
   'picker.newFolder': '+ 新建文件夹',

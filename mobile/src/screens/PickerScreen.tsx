@@ -10,6 +10,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { pickFile } from '@dr.pogodin/react-native-fs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -52,6 +53,19 @@ function fireAndForget(run: () => Promise<unknown>): void {
  * Android shows for every delete request and which this app cannot skip, so
  * the destructive step is already gated by something stronger than a default.
  */
+/**
+ * What the file picker will let through.
+ *
+ * The first two are what a zip is. The third is what a file manager that
+ * cannot tell reports instead, and is deliberately wider than the share
+ * filters in the manifest -- see openArchive for why that is safe here.
+ */
+const PICKABLE_ARCHIVES = [
+  'application/zip',
+  'application/x-zip-compressed',
+  'application/octet-stream',
+];
+
 export function PickerScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<Nav>();
@@ -197,6 +211,47 @@ export function PickerScreen() {
     );
   }, []);
 
+  /**
+   * Pick a zip off the phone and hand it to the importer.
+   *
+   * The other way in is a share from another app, which covers a zip that
+   * arrives in a chat or a mail. It does not cover one already sitting in
+   * storage: the share filters leave out application/octet-stream, which is
+   * what several file managers send, and so those apps do not offer this one
+   * at all. Picking is the way round that, and it is also simply where a
+   * person would look.
+   *
+   * octet-stream is accepted here although the share filters refuse it. The
+   * objection there was that it would put this app in the share sheet for
+   * every file Android cannot identify; nothing of the sort happens when the
+   * file is one the user walked to and chose. A wrong pick is read, found to
+   * hold no media, and said so.
+   *
+   * Cancelling resolves with an empty list rather than rejecting, so backing
+   * out is not an error and is not reported as one.
+   */
+  const openArchive = useCallback(async () => {
+    try {
+      const picked = await pickFile({ mimeTypes: PICKABLE_ARCHIVES });
+      const uri = picked[0];
+      if (uri === undefined) return;
+
+      navigation.navigate('Importing', {
+        items: [],
+        archives: [uri],
+        // The destination chosen in the bar below applies to a zip as much as
+        // to a gallery pick. The zip itself is left where it is: it is not a
+        // MediaStore item, so it could not be removed anyway, and nothing
+        // about choosing a file says it should be.
+        targetFolderId: destination?.id ?? null,
+        deleteOriginals: false,
+      });
+    } catch {
+      // The system picker refusing to open is not something this screen can
+      // act on, and tapping again is the whole of the remedy.
+    }
+  }, [destination, navigation]);
+
   const startImport = useCallback(() => {
     // Map back to the items themselves, in the order they were picked. The
     // importer needs each one's uri, mime type and reported size.
@@ -278,6 +333,17 @@ export function PickerScreen() {
           ]}
         />
       ) : null}
+
+      <Pressable
+        onPress={() => fireAndForget(openArchive)}
+        style={({ pressed }) => [styles.archiveRow, pressed && styles.pressed]}
+        accessibilityRole="button">
+        <View style={styles.archiveText}>
+          <Text style={styles.archiveLabel}>{t('picker.fromZip')}</Text>
+          <Text style={styles.archiveHint}>{t('picker.fromZipHint')}</Text>
+        </View>
+        <Text style={styles.archiveChevron}>›</Text>
+      </Pressable>
 
       {access !== 'denied' && status === 'loading' ? (
         <View style={styles.centered}>
@@ -519,6 +585,40 @@ const styles = StyleSheet.create({
   },
   chevron: {
     color: colors.textPrimary,
+    fontSize: fontSize.chip,
+  },
+  archiveRow: {
+    marginTop: spacing.sm,
+    minHeight: MIN_TOUCH,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: 14,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+  },
+  pressed: {
+    opacity: 0.6,
+  },
+  archiveText: {
+    flex: 1,
+  },
+  archiveLabel: {
+    color: colors.textPrimary,
+    fontSize: fontSize.body,
+    fontWeight: '600',
+  },
+  archiveHint: {
+    marginTop: 2,
+    color: colors.textSecondary,
+    fontSize: fontSize.meta,
+    lineHeight: 16,
+  },
+  archiveChevron: {
+    color: colors.textSecondary,
     fontSize: fontSize.chip,
   },
   switchTitle: {
