@@ -58,6 +58,36 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent-filter>
+
+        <!--
+          Share a photo or a video into the app from the gallery, or from any
+          other app's share sheet.
+
+          DEFAULT is what puts the app in the sheet at all; without that
+          category the filter matches nothing the system sends. The two
+          actions are separate filters because ACTION_SEND carries one
+          EXTRA_STREAM and ACTION_SEND_MULTIPLE carries a list, and an app
+          that declares only the first is offered for one item but not for
+          several.
+
+          A uri that arrives this way is readable without READ_MEDIA_IMAGES
+          or READ_MEDIA_VIDEO, because the grant travels with the intent. It
+          is also not persistable, which only ACTION_OPEN_DOCUMENT allows, so
+          the file has to be copied while this activity is alive. There is no
+          queueing it for later.
+        -->
+        <intent-filter>
+            <action android:name="android.intent.action.SEND" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <data android:mimeType="image/*" />
+            <data android:mimeType="video/*" />
+        </intent-filter>
+        <intent-filter>
+            <action android:name="android.intent.action.SEND_MULTIPLE" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <data android:mimeType="image/*" />
+            <data android:mimeType="video/*" />
+        </intent-filter>
       </activity>
     </application>
 </manifest>

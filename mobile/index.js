@@ -2,7 +2,7 @@
  * @format
  */
 
-// 必须是第一个 import,gesture-handler 要求
+// Must be the first import; gesture-handler requires it.
 import 'react-native-gesture-handler';
 
 import { AppRegistry } from 'react-native';
