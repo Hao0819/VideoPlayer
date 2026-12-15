@@ -43,6 +43,9 @@ const en = {
   'library.folderCount': '{count} items',
   'library.uncategorised': 'Uncategorised',
   'library.lockedFolder': 'Private folder',
+  'library.lockedTitle': 'Locked folder',
+  'library.lockUncheckable':
+    'This phone has no fingerprint and no screen lock, so there is nothing to check you against. Open it and take its lock off from the menu inside.',
   'library.errorTitle': 'Could not read the library',
   'library.errorBody':
     'The database would not open. Nothing has been lost: the records live in the app\'s own storage and the files are untouched.',
@@ -222,13 +225,10 @@ const en = {
   'unlock.refused': 'Not unlocked. Try again, or go back.',
   'unlock.lockout':
     'Too many tries. The phone is holding this shut for a while; try again shortly.',
+  'unlock.interrupted': 'The check was interrupted. Tap the folder again.',
   'unlock.failedCode':
     'The check did not finish. The phone reported code {code}.',
-  'unlock.unavailable':
-    'This phone has no fingerprint and no screen lock, so there is nothing to check you against. You can open the folder and take its lock off from the menu inside.',
   'unlock.openAnyway': 'Open it anyway',
-  'unlock.desc': 'This folder is locked. Unlock it to open it.',
-  'unlock.confirm': 'Unlock',
 
   // 10 Settings
   'settings.title': '10 Settings',
@@ -268,6 +268,9 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'library.folderCount': '{count} 项',
   'library.uncategorised': '未分类',
   'library.lockedFolder': '私密文件夹',
+  'library.lockedTitle': '已加锁的文件夹',
+  'library.lockUncheckable':
+    '这台手机没有指纹,也没有锁屏密码,没有东西可以用来验证你的身份。可以直接打开,然后在里面的菜单取消加锁。',
   'library.errorTitle': '读不到资源库',
   'library.errorBody':
     '数据库没能打开。内容没有丢失:记录存在 App 私有目录里,文件也原封不动。',
@@ -429,12 +432,9 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'unlock.promptSubtitle': '以打开「{name}」',
   'unlock.refused': '没有通过验证。可以再试一次,或者返回。',
   'unlock.lockout': '试的次数太多,手机暂时锁住了验证。过一会儿再试。',
+  'unlock.interrupted': '验证被中断了,再点一次这个文件夹。',
   'unlock.failedCode': '验证没有完成。手机给出的代码是 {code}。',
-  'unlock.unavailable':
-    '这台手机没有指纹,也没有锁屏密码,没有东西可以用来验证你的身份。可以直接打开,然后在里面的菜单取消加锁。',
   'unlock.openAnyway': '直接打开',
-  'unlock.desc': '这个文件夹已加锁,验证后才能打开。',
-  'unlock.confirm': '验证',
 
   'settings.title': '10 设置',
   'settings.desc': '安全、播放、存储、关于。',

@@ -23,6 +23,7 @@ import {
   type MediaFilter,
 } from '../services/library';
 import { formatDuration, type MediaItem } from '../services/mediaLibrary';
+import { authenticate, lockStatus } from '../services/biometric';
 import { MIN_TOUCH, colors, fontSize, radius, spacing } from '../theme';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -48,6 +49,15 @@ export function LibraryScreen() {
    * open would otherwise be reported to the user as "no folders yet".
    */
   const [failed, setFailed] = useState(false);
+
+  /**
+   * Why a locked folder did not open, and the folder itself when the way
+   * forward is to open it without a check.
+   */
+  const [lockNotice, setLockNotice] = useState<{
+    body: string;
+    open?: Folder;
+  } | null>(null);
 
   /**
    * Re-read whenever the screen comes back into focus, not just when the
@@ -97,22 +107,72 @@ export function LibraryScreen() {
     [t],
   );
 
-  const openFolder = useCallback(
+  const enter = useCallback(
     (folder: Folder) => {
-      if (folder.locked) {
-        navigation.navigate('Unlock', {
-          folderId: folder.id,
-          name: folderName(folder),
-        });
-      } else {
-        navigation.navigate('Folder', {
-          folderId: folder.id,
-          name: folderName(folder),
-          locked: folder.locked,
-        });
-      }
+      setLockNotice(null);
+      navigation.navigate('Folder', {
+        folderId: folder.id,
+        name: folderName(folder),
+        locked: folder.locked,
+      });
     },
     [navigation, folderName],
+  );
+
+  /**
+   * A locked folder is checked here, where the user already is.
+   *
+   * It used to push a screen that ran the check and then replaced itself
+   * with the folder. That screen was on display for a moment after the
+   * phone's credential screen came down and before the folder was ready --
+   * a page about not being let in, flashing up right after being let in.
+   * There is no such page now: the prompt opens over the library, and
+   * nothing is navigated to until it says yes.
+   */
+  const openFolder = useCallback(
+    async (folder: Folder) => {
+      if (!folder.locked) {
+        enter(folder);
+        return;
+      }
+
+      setLockNotice(null);
+
+      if ((await lockStatus()) !== 'ok') {
+        // Nothing left to check against -- the screen lock was taken off
+        // after this folder was locked. Refusing would shut the folder for
+        // good, since the way to remove its lock is inside it.
+        setLockNotice({ body: t('library.lockUncheckable'), open: folder });
+        return;
+      }
+
+      const outcome = await authenticate(
+        t('unlock.promptTitle'),
+        t('unlock.promptSubtitle', { name: folderName(folder) }),
+        t('common.cancel'),
+      );
+
+      if (outcome === 'ok') {
+        enter(folder);
+        return;
+      }
+
+      setLockNotice({
+        body:
+          outcome === 'refused'
+            ? t('unlock.refused')
+            : outcome === 'lockout'
+              ? t('unlock.lockout')
+              : // The system withdraws the prompt whenever the app stops. It
+                // is no verdict on the user, so it does not say the check
+                // failed -- but it does say something, or a tap that led
+                // nowhere would look like the folder was broken.
+                outcome === 'interrupted'
+                ? t('unlock.interrupted')
+                : t('unlock.failedCode', { code: String(outcome.failed) }),
+      });
+    },
+    [enter, folderName, t],
   );
 
   const header = (
@@ -136,6 +196,27 @@ export function LibraryScreen() {
           <View style={styles.searchHandle} />
         </Pressable>
       </View>
+
+      {lockNotice !== null ? (
+        <NoticeCard
+          tone="warning"
+          title={t('library.lockedTitle')}
+          body={lockNotice.body}
+          actions={
+            lockNotice.open === undefined
+              ? undefined
+              : [
+                  {
+                    label: t('unlock.openAnyway'),
+                    tone: 'accent',
+                    onPress: () => {
+                      if (lockNotice.open !== undefined) enter(lockNotice.open);
+                    },
+                  },
+                ]
+          }
+        />
+      ) : null}
 
       <View style={styles.chips}>
         <FilterChips options={filterOptions} value={filter} onChange={setFilter} />
@@ -218,7 +299,9 @@ export function LibraryScreen() {
           folder={{ ...item, name: folderName(item) }}
           countLabel={t('library.folderCount', { count: String(item.itemCount) })}
           lockedLabel={t('library.lockedFolder')}
-          onPress={() => openFolder(item)}
+          onPress={() => {
+            openFolder(item).catch(() => setLockNotice(null));
+          }}
         />
       )}
     />

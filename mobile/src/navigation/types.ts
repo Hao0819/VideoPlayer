@@ -21,7 +21,6 @@ export type RootStackParamList = {
   /** 3 Folder contents, multi-select */
   Folder: { folderId: string; name: string; locked?: boolean };
   /** 9 Private folder unlock; replaces itself with Folder once passed */
-  Unlock: { folderId: string; name: string };
   /**
    * 7 Video playback.
    *

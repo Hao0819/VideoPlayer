@@ -6,7 +6,6 @@ import { MoveToScreen } from '../screens/MoveToScreen';
 import { NewFolderScreen } from '../screens/NewFolderScreen';
 import { PhotoScreen } from '../screens/PhotoScreen';
 import { PlayerScreen } from '../screens/PlayerScreen';
-import { UnlockScreen } from '../screens/UnlockScreen';
 import { colors, radius } from '../theme';
 import { TabNavigator } from './TabNavigator';
 import type { RootStackParamList } from './types';
@@ -16,7 +15,7 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 /**
  * The root stack, in four groups:
  *   1. Tabs                                 the tab bar
- *   2. Pushed screens with a back header    Folder / Unlock / Importing
+ *   2. Pushed screens with a back header    Folder / Importing
  *   3. Bottom sheets                        NewFolder / MoveTo
  *   4. Immersive full screen, own controls  Player / Photo
  */
@@ -38,7 +37,6 @@ export function RootNavigator() {
           headerStyle: { backgroundColor: colors.background },
         }}>
         <Stack.Screen name="Folder" component={FolderScreen} />
-        <Stack.Screen name="Unlock" component={UnlockScreen} />
         <Stack.Screen name="Importing" component={ImportingScreen} />
       </Stack.Group>
 
