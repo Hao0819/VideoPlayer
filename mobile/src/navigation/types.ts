@@ -24,8 +24,15 @@ export type RootStackParamList = {
   Unlock: { folderId: string; name: string };
   /** 7 Video playback */
   Player: { assetId: string; title?: string };
-  /** 8 Photo viewer */
-  Photo: { assetId: string; folderId?: string };
+  /**
+   * 8 Photo viewer.
+   *
+   * Takes the folder as well as the asset, because the viewer shows the whole
+   * folder: the strip along the bottom, and swiping from one photo to the
+   * next. assetId is the database id, which is what "set as folder cover"
+   * and "move to" act on -- not the file path.
+   */
+  Photo: { assetId: string; folderId: string };
   /**
    * 6 Import in progress: copy -> verify -> delete the originals.
    *
@@ -41,8 +48,13 @@ export type RootStackParamList = {
 
   /** 2 New folder, bottom sheet */
   NewFolder: undefined;
-  /** 4 Move to folder, bottom sheet */
-  MoveTo: { assetIds: string[] };
+  /**
+   * 4 Move to folder, bottom sheet.
+   *
+   * fromFolderId is the folder the items are leaving, so that one is not
+   * offered as a destination.
+   */
+  MoveTo: { assetIds: string[]; fromFolderId: string };
 };
 
 declare global {

@@ -28,6 +28,7 @@ export function ThumbnailGrid({
   footer,
   empty,
   onPressItem,
+  onLongPressItem,
   onEndReached,
   bottomInset = 0,
   columns = 3,
@@ -38,6 +39,8 @@ export function ThumbnailGrid({
   footer?: React.ReactElement | null;
   empty?: React.ReactElement | null;
   onPressItem?: (item: MediaItem) => void;
+  /** Long press, which is how a screen without a picker enters selection. */
+  onLongPressItem?: (item: MediaItem) => void;
   onEndReached?: () => void;
   bottomInset?: number;
   columns?: number;
@@ -67,7 +70,10 @@ export function ThumbnailGrid({
             selection ? { checked: picked !== undefined } : undefined
           }
           accessibilityLabel={item.filename}
-          onPress={onPressItem ? () => onPressItem(item) : undefined}>
+          onPress={onPressItem ? () => onPressItem(item) : undefined}
+          onLongPress={
+            onLongPressItem ? () => onLongPressItem(item) : undefined
+          }>
           <Image
             source={{ uri: item.uri }}
             style={styles.thumb}
@@ -88,7 +94,7 @@ export function ThumbnailGrid({
         </Pressable>
       );
     },
-    [onPressItem, selection, sizing],
+    [onPressItem, onLongPressItem, selection, sizing],
   );
 
   return (

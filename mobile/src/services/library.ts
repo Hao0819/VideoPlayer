@@ -63,6 +63,7 @@ function toFileUri(path: string): string {
 function toMediaItem(asset: Asset): MediaItem {
   return {
     uri: toFileUri(asset.privatePath),
+    assetId: asset.id,
     type: asset.type,
     filename: asset.fileName,
     width: 0,

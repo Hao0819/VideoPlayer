@@ -7,6 +7,19 @@ import { CameraRoll } from '@react-native-camera-roll/camera-roll';
 export type MediaItem = {
   /** The gallery uri; the identity of an item until it is imported */
   uri: string;
+  /**
+   * The database id, once the item has been imported.
+   *
+   * Undefined for anything still in the gallery, which has no row yet. The
+   * screens that act on a stored item -- set as folder cover, move to another
+   * folder -- need the row, not the file, so they need this.
+   *
+   * This type now says two things at once: a gallery item and a library item.
+   * They have drifted far enough apart (width and height are always 0 here,
+   * assetId is only ever set on one of them) that they should become separate
+   * types; that is a change across every screen, so it is not made here.
+   */
+  assetId?: string;
   type: 'photo' | 'video';
   /**
    * The MediaStore mime type, e.g. image/jpeg.

@@ -70,14 +70,18 @@ const en = {
   // 3 Folder contents
 
   // 4 Move to folder
-  'moveTo.title': '4 Move to folder',
-  'moveTo.desc': 'Pick a destination folder, or create a new one. Bottom sheet.',
-  'moveTo.todo': [
-    'Folder list showing the item count of each',
-    '“New folder” entry at the top of the list',
-    'Moving only changes Asset.folderId — files never move',
-  ],
-  'moveTo.confirm': 'Move here',
+  'moveTo.title': 'Move to folder',
+  'moveTo.subtitle': 'Moving {count} items',
+  'moveTo.newFolder': '+ New folder',
+  'moveTo.noFolders': 'No folders yet. Create one to move these into.',
+  'moveTo.failed': 'The move did not go through. Nothing was moved.',
+  'photo.setCover': 'Set as folder cover',
+  'photo.moveTo': 'Move to folder',
+  'photo.coverSet': 'Folder cover updated',
+  'photo.coverFailed': 'Could not set the cover',
+  'folder.selectedCount': '{count} selected',
+  'folder.selectHint': 'Tap to pick and unpick; long press started this',
+  'folder.moveSelection': 'Move to folder',
 
   // 5 Pick from gallery
   'picker.desc':
@@ -154,10 +158,6 @@ const en = {
     'The system engine. Subtitle and audio-track selection and the VLC fallback are not wired up yet.',
 
   // 8 Photo viewer
-  'photo.surface': 'Photo',
-  'photo.surfaceHint':
-    'expo-image / fast-image\nPinch to zoom, downsample huge images',
-  'photo.meta': 'File info · dimensions · size · imported',
 
   // 9 Private folder unlock
   'folder.counts': '{videos} videos · {photos} photos',
@@ -167,12 +167,6 @@ const en = {
   'folder.errorTitle': 'Could not read this folder',
   'folder.errorBody':
     'The database would not answer. The folder and its files are untouched.',
-  'folder.todo': [
-    'Long-press to multi-select, with the bottom action bar',
-    '“Move to” and “Export to gallery” for the selection',
-    'Rename and delete the folder itself; the design has no artboard for these',
-    'Moving between folders only changes folderId — files never move',
-  ],
   'unlock.title': '9 Unlock private folder',
   'unlock.desc':
     "Fingerprint or face unlock, with the app passcode as a fallback. On success we replace this screen with the folder, so Back doesn't land here again.",
@@ -246,14 +240,18 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'newFolder.create': '创建',
 
 
-  'moveTo.title': '4 移动到文件夹',
-  'moveTo.desc': '选目标文件夹,或直接新建一个。底部弹层。',
-  'moveTo.todo': [
-    '文件夹列表,显示每个的项目数',
-    '列表顶部「新建文件夹」入口',
-    '移动只改 Asset.folderId,不搬动真实文件',
-  ],
-  'moveTo.confirm': '移动到这里',
+  'moveTo.title': '移动到文件夹',
+  'moveTo.subtitle': '要移动 {count} 项',
+  'moveTo.newFolder': '+ 新建文件夹',
+  'moveTo.noFolders': '还没有文件夹。先建一个,再把这些移进去。',
+  'moveTo.failed': '移动没有成功,什么都没动。',
+  'photo.setCover': '设为文件夹封面',
+  'photo.moveTo': '移动到文件夹',
+  'photo.coverSet': '封面已更新',
+  'photo.coverFailed': '设置封面失败',
+  'folder.selectedCount': '已选 {count} 项',
+  'folder.selectHint': '点按选中或取消;刚才的长按开启了多选',
+  'folder.moveSelection': '移动到文件夹',
 
   'picker.desc': '选照片和视频,指定导入的文件夹,开关「导入后删除相册原件」。',
   'picker.permissionTitle': '需要相册权限',
@@ -320,9 +318,6 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'player.engine': 'media3 / ExoPlayer',
   'player.engineBody': '系统内核。字幕、音轨选择和 VLC 兜底都还没接。',
 
-  'photo.surface': '照片',
-  'photo.surfaceHint': 'expo-image / fast-image\n双指缩放,超大图降采样',
-  'photo.meta': '文件信息 · 尺寸 · 大小 · 导入时间',
 
   'folder.counts': '{videos} 个视频 · {photos} 张照片',
   'folder.emptyTitle': '这个文件夹是空的',
@@ -330,12 +325,6 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
     '还没有任何内容归到这里。等导入流程做好(MVP 第 7 项),就能从「导入」页把相册里的照片和视频搬进来。',
   'folder.errorTitle': '读不到这个文件夹',
   'folder.errorBody': '数据库没有响应。文件夹和里面的文件都原封不动。',
-  'folder.todo': [
-    '长按进入多选,底部操作条',
-    '对选中项「移动到」和「导出到相册」',
-    '文件夹自身的重命名和删除;设计稿里没有这两项的画板',
-    '移动文件夹只改 folderId,不搬动真实文件',
-  ],
   'unlock.title': '9 私密文件夹验证',
   'unlock.desc':
     '指纹或面部解锁,可改用 App 密码。验证通过后会 replace 成文件夹内容,返回时不会退回这一屏。',
