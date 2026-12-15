@@ -13,7 +13,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ActionSheet, type SheetAction } from '../components/ActionSheet';
 import { ThumbnailGrid } from '../components/ThumbnailGrid';
 import { useI18n } from '../i18n/I18nProvider';
-import { deleteFolder, renameFolder } from '../db';
+import { deleteFolder, renameFolder, setFolderCover } from '../db';
 import { deleteAssets, exportToGallery } from '../services/assetActions';
 import { UNCATEGORISED_ID, loadFolderContents } from '../services/library';
 import type { MediaItem } from '../services/mediaLibrary';
@@ -48,6 +48,7 @@ export function FolderScreen({ route, navigation }: Props) {
   const [photoCount, setPhotoCount] = useState(0);
   const [failed, setFailed] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const [choosingCover, setChoosingCover] = useState(false);
   const [busy, setBusy] = useState(false);
 
   /** Picked asset ids, in the order picked; empty means normal mode. */
@@ -131,6 +132,17 @@ export function FolderScreen({ route, navigation }: Props) {
         toggle(item);
         return;
       }
+      if (choosingCover) {
+        // The menu that starts this is only drawn for a real folder, so
+        // there is a folder row to put the cover on.
+        if (item.assetId === undefined) return;
+        setChoosingCover(false);
+        setNote(null);
+        setFolderCover(folderId, item.assetId)
+          .then(() => setNote(t('folder.coverSet')))
+          .catch(() => setNote(t('folder.coverFailed')));
+        return;
+      }
       if (item.type === 'video') {
         navigation.navigate('Player', {
           uri: item.uri,
@@ -142,22 +154,32 @@ export function FolderScreen({ route, navigation }: Props) {
         navigation.navigate('Photo', { assetId: item.assetId, folderId });
       }
     },
-    [selecting, toggle, navigation, folderId],
+    [selecting, choosingCover, toggle, navigation, folderId, t],
   );
 
   const onLongPressItem = useCallback(
     (item: MediaItem) => {
-      if (selecting) return;
+      // Picking a cover is a single tap. Nothing good comes of starting a
+      // multi-selection underneath it.
+      if (selecting || choosingCover) return;
       setSelecting(true);
       toggle(item);
     },
-    [selecting, toggle],
+    [selecting, choosingCover, toggle],
   );
 
   const endSelecting = useCallback(() => {
     setSelecting(false);
     setSelected([]);
   }, []);
+
+  const cancelCover = useCallback(() => {
+    setChoosingCover(false);
+    setNote(null);
+  }, []);
+
+  // One of the two modes that take over the header, or neither.
+  const picking = selecting || choosingCover;
 
   /**
    * The title and the "..." live in the stack's own header.
@@ -173,13 +195,15 @@ export function FolderScreen({ route, navigation }: Props) {
     navigation.setOptions({
       headerTitle: selecting
         ? t('folder.selectedCount', { count: String(selected.length) })
-        : name,
+        : choosingCover
+          ? t('folder.chooseCover')
+          : name,
       headerTitleAlign: 'center',
-      headerBackVisible: !selecting,
-      headerLeft: selecting
+      headerBackVisible: !picking,
+      headerLeft: picking
         ? () => (
             <Pressable
-              onPress={endSelecting}
+              onPress={selecting ? endSelecting : cancelCover}
               style={styles.headerButton}
               accessibilityRole="button">
               <Text style={styles.cancel}>{t('common.cancel')}</Text>
@@ -187,7 +211,7 @@ export function FolderScreen({ route, navigation }: Props) {
           )
         : undefined,
       headerRight:
-        !selecting && isRealFolder
+        !picking && isRealFolder
           ? () => (
               <Pressable
                 onPress={() => setMenuOpen(true)}
@@ -202,10 +226,13 @@ export function FolderScreen({ route, navigation }: Props) {
   }, [
     navigation,
     selecting,
+    choosingCover,
+    picking,
     selected.length,
     name,
     isRealFolder,
     endSelecting,
+    cancelCover,
     t,
   ]);
 
@@ -275,6 +302,14 @@ export function FolderScreen({ route, navigation }: Props) {
 
   const folderActions: SheetAction[] = [
     {
+      label: t('folder.setCover'),
+      onPress: () => {
+        setMenuOpen(false);
+        setNote(null);
+        setChoosingCover(true);
+      },
+    },
+    {
       label: t('folder.rename'),
       onPress: () => {
         setMenuOpen(false);
@@ -298,10 +333,12 @@ export function FolderScreen({ route, navigation }: Props) {
         {note ??
           (selecting
             ? t('folder.selectHint')
-            : t('folder.counts', {
-                videos: String(videoCount),
-                photos: String(photoCount),
-              }))}
+            : choosingCover
+              ? t('folder.chooseCoverHint')
+              : t('folder.counts', {
+                  videos: String(videoCount),
+                  photos: String(photoCount),
+                }))}
       </Text>
     </View>
   );
