@@ -10,6 +10,8 @@ export { getDatabase, closeDatabase, newId, SCHEMA_VERSION } from './database';
 export {
   insertAsset,
   moveAssets,
+  getAssets,
+  deleteAssets,
   listAssets,
   listRecent,
   countByType,

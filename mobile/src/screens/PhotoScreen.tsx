@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   FlatList,
   Image,
-  Modal,
   Pressable,
   ScrollView,
   StatusBar,
@@ -19,6 +18,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { ActionSheet, type SheetAction } from '../components/ActionSheet';
 import { useI18n } from '../i18n/I18nProvider';
 import { setFolderCover } from '../db';
 import { UNCATEGORISED_ID, loadFolderContents } from '../services/library';
@@ -182,7 +182,13 @@ export function PhotoScreen({ route, navigation }: Props) {
 
   // A cover belongs to a real folder row. Uncategorised is the absence of
   // one, so there is nothing to set a cover on.
-  const canSetCover = folderId !== UNCATEGORISED_ID && current?.assetId;
+  const menuActions: SheetAction[] = [];
+  if (current?.assetId && folderId !== UNCATEGORISED_ID) {
+    menuActions.push({ label: t('photo.setCover'), onPress: onSetCover });
+  }
+  if (current?.assetId) {
+    menuActions.push({ label: t('photo.moveTo'), onPress: onMove });
+  }
 
   return (
     <View style={styles.root}>
@@ -263,40 +269,11 @@ export function PhotoScreen({ route, navigation }: Props) {
         </View>
       ) : null}
 
-      <Modal
+      <ActionSheet
         visible={menuOpen}
-        animationType="fade"
-        transparent
-        onRequestClose={() => setMenuOpen(false)}>
-        <Pressable
-          style={styles.scrim}
-          onPress={() => setMenuOpen(false)}
-          accessibilityRole="button"
-          accessibilityLabel={t('common.cancel')}
-        />
-        <View style={[styles.sheet, { paddingBottom: insets.bottom + spacing.xl }]}>
-          {canSetCover ? (
-            <Pressable
-              onPress={onSetCover}
-              style={styles.sheetRow}
-              accessibilityRole="button">
-              <Text style={styles.sheetLabel}>{t('photo.setCover')}</Text>
-            </Pressable>
-          ) : null}
-          <Pressable
-            onPress={onMove}
-            style={styles.sheetRow}
-            accessibilityRole="button">
-            <Text style={styles.sheetLabel}>{t('photo.moveTo')}</Text>
-          </Pressable>
-          <Pressable
-            onPress={() => setMenuOpen(false)}
-            style={styles.sheetRow}
-            accessibilityRole="button">
-            <Text style={styles.sheetCancel}>{t('common.cancel')}</Text>
-          </Pressable>
-        </View>
-      </Modal>
+        onClose={() => setMenuOpen(false)}
+        actions={menuActions}
+      />
     </View>
   );
 }
@@ -371,29 +348,5 @@ const styles = StyleSheet.create({
   thumbActive: {
     borderWidth: 2,
     borderColor: colors.accent,
-  },
-  scrim: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.62)',
-  },
-  sheet: {
-    paddingTop: spacing.sm,
-    paddingHorizontal: 20,
-    borderTopLeftRadius: radius.sheet,
-    borderTopRightRadius: radius.sheet,
-    backgroundColor: colors.card,
-  },
-  sheetRow: {
-    minHeight: 52,
-    justifyContent: 'center',
-  },
-  sheetLabel: {
-    color: colors.textPrimary,
-    fontSize: fontSize.body,
-    fontWeight: '500',
-  },
-  sheetCancel: {
-    color: colors.textSecondary,
-    fontSize: fontSize.body,
   },
 });

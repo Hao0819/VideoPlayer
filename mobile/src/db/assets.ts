@@ -182,6 +182,49 @@ export async function countByType(): Promise<{
  * because that list is paged: it would report the page's makeup, not the
  * folder's.
  */
+/**
+ * Look assets up by id, in the order the ids were given.
+ *
+ * The caller needs each one's private_path to touch the file, and the order
+ * matters because a report lists them back in the order they were picked.
+ */
+export async function getAssets(
+  assetIds: readonly string[],
+): Promise<readonly Asset[]> {
+  if (assetIds.length === 0) return [];
+  const db = await getDatabase();
+  const placeholders = assetIds.map(() => '?').join(', ');
+  const result = await db.execute(
+    `SELECT * FROM assets WHERE id IN (${placeholders})`,
+    [...assetIds],
+  );
+  const byId = new Map(result.rows.map(row => [String(row.id), toAsset(row)]));
+  return assetIds
+    .map(id => byId.get(id))
+    .filter((asset): asset is Asset => asset !== undefined);
+}
+
+/**
+ * Remove the rows. The files are the caller's to delete first: a row with no
+ * file is invisible, while a file with no row is invisible and still takes up
+ * the space, so the file goes first and the row only once it is gone.
+ *
+ * A folder whose cover is one of these is left pointing at nothing by the
+ * ON DELETE SET NULL on cover_asset_id, and falls back to its newest item.
+ */
+export async function deleteAssets(
+  assetIds: readonly string[],
+): Promise<number> {
+  if (assetIds.length === 0) return 0;
+  const db = await getDatabase();
+  const placeholders = assetIds.map(() => '?').join(', ');
+  const result = await db.execute(
+    `DELETE FROM assets WHERE id IN (${placeholders})`,
+    [...assetIds],
+  );
+  return result.rowsAffected ?? 0;
+}
+
 export async function countByTypeInFolder(
   folderId: string | null,
 ): Promise<{ videoCount: number; photoCount: number }> {

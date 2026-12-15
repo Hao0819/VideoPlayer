@@ -1,16 +1,28 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { ActionSheet, type SheetAction } from '../components/ActionSheet';
 import { ThumbnailGrid } from '../components/ThumbnailGrid';
 import { useI18n } from '../i18n/I18nProvider';
-import { loadFolderContents } from '../services/library';
+import { deleteFolder, renameFolder } from '../db';
+import { deleteAssets, exportToGallery } from '../services/assetActions';
+import { UNCATEGORISED_ID, loadFolderContents } from '../services/library';
 import type { MediaItem } from '../services/mediaLibrary';
 import { MIN_TOUCH, colors, fontSize, radius, spacing } from '../theme';
 import type { RootStackParamList } from '../navigation/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Folder'>;
+
+const MAX_NAME_LENGTH = 60;
 
 /**
  * 3 Folder contents.
@@ -20,22 +32,53 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Folder'>;
  * is picked. Long press rather than a permanent "select" button, because
  * opening something is what people do here most of the time.
  *
- * Still to come: "export to gallery" and delete, which the design puts in the
- * same bar, and the folder's own rename and delete, which have no artboard.
+ * The folder's own rename and delete are in the "..." menu. The design has no
+ * artboard for either, so they follow the sheets this app already uses rather
+ * than inventing a new shape.
  */
 export function FolderScreen({ route, navigation }: Props) {
   const insets = useSafeAreaInsets();
-  const { folderId, name } = route.params;
+  const { folderId } = route.params;
   const { t } = useI18n();
 
+  // The name can change here, so the route's copy is only the starting value.
+  const [name, setName] = useState(route.params.name);
   const [items, setItems] = useState<readonly MediaItem[]>([]);
   const [videoCount, setVideoCount] = useState(0);
   const [photoCount, setPhotoCount] = useState(0);
   const [failed, setFailed] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   /** Picked asset ids, in the order picked; empty means normal mode. */
   const [selected, setSelected] = useState<readonly string[]>([]);
   const [selecting, setSelecting] = useState(false);
+
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [confirmFolderDelete, setConfirmFolderDelete] = useState(false);
+  const [confirmItemDelete, setConfirmItemDelete] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const [draftName, setDraftName] = useState('');
+
+  // Uncategorised is the absence of a folder row, not a folder: there is
+  // nothing to rename and nothing to delete.
+  const isRealFolder = folderId !== UNCATEGORISED_ID;
+
+  const reload = useCallback(
+    () =>
+      loadFolderContents(folderId)
+        .then(next => {
+          setItems(next.items);
+          setVideoCount(next.videoCount);
+          setPhotoCount(next.photoCount);
+          setFailed(false);
+        })
+        .catch(() => {
+          setItems([]);
+          setFailed(true);
+        }),
+    [folderId],
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -90,7 +133,9 @@ export function FolderScreen({ route, navigation }: Props) {
       }
       if (item.type === 'video') {
         navigation.navigate('Player', {
-          assetId: item.uri,
+          uri: item.uri,
+          assetId: item.assetId,
+          folderId,
           title: item.filename,
         });
       } else if (item.assetId) {
@@ -114,6 +159,89 @@ export function FolderScreen({ route, navigation }: Props) {
     setSelected([]);
   }, []);
 
+  const onRename = useCallback(() => {
+    const next = draftName.trim();
+    if (next.length === 0) return;
+    setRenaming(false);
+    renameFolder(folderId, next)
+      .then(() => {
+        setName(next);
+        // Keep the route in step, or going back and forward shows the old
+        // name again.
+        navigation.setParams({ name: next });
+      })
+      .catch(() => setNote(t('folder.renameFailed')));
+  }, [draftName, folderId, navigation, t]);
+
+  const onDeleteFolder = useCallback(() => {
+    setConfirmFolderDelete(false);
+    deleteFolder(folderId)
+      .then(() => navigation.goBack())
+      .catch(() => setNote(t('folder.deleteFolderFailed')));
+  }, [folderId, navigation, t]);
+
+  const onExport = useCallback(() => {
+    if (busy || selected.length === 0) return;
+    setBusy(true);
+    setNote(t('folder.exporting'));
+    exportToGallery(selected)
+      .then(result => {
+        setNote(
+          result.skipped > 0
+            ? t('folder.exportedWithSkips', {
+                ok: String(result.ok),
+                failed: String(result.failed),
+                skipped: String(result.skipped),
+              })
+            : t('folder.exported', {
+                ok: String(result.ok),
+                failed: String(result.failed),
+              }),
+        );
+        endSelecting();
+      })
+      .catch(() => setNote(t('folder.exportFailed')))
+      .finally(() => setBusy(false));
+  }, [busy, selected, endSelecting, t]);
+
+  const onDeleteItems = useCallback(() => {
+    setConfirmItemDelete(false);
+    if (busy || selected.length === 0) return;
+    setBusy(true);
+    deleteAssets(selected)
+      .then(result => {
+        setNote(
+          t('folder.deleted', {
+            ok: String(result.ok),
+            failed: String(result.failed),
+          }),
+        );
+        endSelecting();
+        return reload();
+      })
+      .catch(() => setNote(t('folder.deleteFailed')))
+      .finally(() => setBusy(false));
+  }, [busy, selected, endSelecting, reload, t]);
+
+  const folderActions: SheetAction[] = [
+    {
+      label: t('folder.rename'),
+      onPress: () => {
+        setMenuOpen(false);
+        setDraftName(name);
+        setRenaming(true);
+      },
+    },
+    {
+      label: t('folder.deleteFolder'),
+      tone: 'danger',
+      onPress: () => {
+        setMenuOpen(false);
+        setConfirmFolderDelete(true);
+      },
+    },
+  ];
+
   const header = (
     <View style={styles.header}>
       <View style={styles.titleRow}>
@@ -131,18 +259,27 @@ export function FolderScreen({ route, navigation }: Props) {
             ? t('folder.selectedCount', { count: String(selected.length) })
             : name}
         </Text>
-        <View style={styles.iconButton} />
+        {!selecting && isRealFolder ? (
+          <Pressable
+            onPress={() => setMenuOpen(true)}
+            style={styles.iconButton}
+            accessibilityRole="button"
+            accessibilityLabel={t('common.moreActions')}>
+            <Text style={styles.icon}>⋯</Text>
+          </Pressable>
+        ) : (
+          <View style={styles.iconButton} />
+        )}
       </View>
-      {selecting ? (
-        <Text style={styles.meta}>{t('folder.selectHint')}</Text>
-      ) : (
-        <Text style={styles.meta}>
-          {t('folder.counts', {
-            videos: String(videoCount),
-            photos: String(photoCount),
-          })}
-        </Text>
-      )}
+      <Text style={styles.meta} numberOfLines={2}>
+        {note ??
+          (selecting
+            ? t('folder.selectHint')
+            : t('folder.counts', {
+                videos: String(videoCount),
+                photos: String(photoCount),
+              }))}
+      </Text>
     </View>
   );
 
@@ -154,7 +291,7 @@ export function FolderScreen({ route, navigation }: Props) {
         selection={selection}
         onPressItem={onPressItem}
         onLongPressItem={onLongPressItem}
-        bottomInset={insets.bottom + (selecting ? 96 : 0)}
+        bottomInset={insets.bottom + (selecting ? 150 : 0)}
         empty={
           <View style={styles.emptyCard}>
             <Text style={styles.emptyTitle}>
@@ -176,16 +313,111 @@ export function FolderScreen({ route, navigation }: Props) {
                 fromFolderId: folderId,
               })
             }
-            disabled={selected.length === 0}
+            disabled={selected.length === 0 || busy}
             style={[
               styles.action,
-              selected.length === 0 && styles.actionDisabled,
+              (selected.length === 0 || busy) && styles.actionDisabled,
             ]}
             accessibilityRole="button">
             <Text style={styles.actionLabel}>{t('folder.moveSelection')}</Text>
           </Pressable>
+
+          <View style={styles.barRow}>
+            <Pressable
+              onPress={onExport}
+              disabled={selected.length === 0 || busy}
+              style={[
+                styles.secondary,
+                (selected.length === 0 || busy) && styles.actionDisabled,
+              ]}
+              accessibilityRole="button">
+              <Text style={styles.secondaryLabel}>{t('folder.export')}</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => setConfirmItemDelete(true)}
+              disabled={selected.length === 0 || busy}
+              style={[
+                styles.secondary,
+                (selected.length === 0 || busy) && styles.actionDisabled,
+              ]}
+              accessibilityRole="button">
+              <Text style={styles.dangerLabel}>{t('folder.delete')}</Text>
+            </Pressable>
+          </View>
         </View>
       ) : null}
+
+      <ActionSheet
+        visible={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        actions={folderActions}
+      />
+
+      <ActionSheet
+        visible={confirmFolderDelete}
+        onClose={() => setConfirmFolderDelete(false)}
+        title={t('folder.deleteFolderTitle', { name })}
+        body={t('folder.deleteFolderBody')}
+        actions={[
+          {
+            label: t('folder.deleteFolderConfirm'),
+            tone: 'danger',
+            onPress: onDeleteFolder,
+          },
+        ]}
+      />
+
+      <ActionSheet
+        visible={confirmItemDelete}
+        onClose={() => setConfirmItemDelete(false)}
+        title={t('folder.deleteTitle', { count: String(selected.length) })}
+        body={t('folder.deleteBody')}
+        actions={[
+          {
+            label: t('folder.deleteConfirm'),
+            tone: 'danger',
+            onPress: onDeleteItems,
+          },
+        ]}
+      />
+
+      <Modal
+        visible={renaming}
+        animationType="fade"
+        transparent
+        onRequestClose={() => setRenaming(false)}>
+        <Pressable
+          style={styles.scrim}
+          onPress={() => setRenaming(false)}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.cancel')}
+        />
+        <View
+          style={[styles.sheet, { paddingBottom: insets.bottom + spacing.xl }]}>
+          <Text style={styles.sheetTitle}>{t('folder.rename')}</Text>
+          <TextInput
+            value={draftName}
+            onChangeText={setDraftName}
+            style={styles.input}
+            maxLength={MAX_NAME_LENGTH}
+            autoFocus
+            returnKeyType="done"
+            onSubmitEditing={onRename}
+            accessibilityLabel={t('folder.rename')}
+          />
+          <Pressable
+            onPress={onRename}
+            disabled={draftName.trim().length === 0}
+            style={[
+              styles.action,
+              draftName.trim().length === 0 && styles.actionDisabled,
+            ]}
+            accessibilityRole="button">
+            <Text style={styles.actionLabel}>{t('folder.renameConfirm')}</Text>
+          </Pressable>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -259,9 +491,14 @@ const styles = StyleSheet.create({
     bottom: 0,
     paddingTop: spacing.md,
     paddingHorizontal: 20,
+    gap: spacing.sm,
     backgroundColor: colors.tabBar,
     borderTopWidth: 1,
     borderTopColor: '#232830',
+  },
+  barRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
   },
   action: {
     height: 48,
@@ -277,5 +514,52 @@ const styles = StyleSheet.create({
     color: colors.onAccent,
     fontSize: 16,
     fontWeight: '600',
+  },
+  secondary: {
+    flex: 1,
+    height: MIN_TOUCH,
+    borderRadius: radius.button,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  secondaryLabel: {
+    color: colors.textPrimary,
+    fontSize: fontSize.body,
+    fontWeight: '500',
+  },
+  dangerLabel: {
+    color: colors.danger,
+    fontSize: fontSize.body,
+    fontWeight: '500',
+  },
+  scrim: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.62)',
+  },
+  sheet: {
+    paddingTop: spacing.lg,
+    paddingHorizontal: 20,
+    gap: spacing.md,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
+    backgroundColor: colors.card,
+  },
+  sheetTitle: {
+    color: colors.textPrimary,
+    fontSize: 20,
+    lineHeight: 28,
+    fontWeight: '600',
+  },
+  input: {
+    height: MIN_TOUCH + 4,
+    paddingHorizontal: spacing.md,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.accent,
+    backgroundColor: colors.background,
+    color: colors.textPrimary,
+    fontSize: fontSize.body,
   },
 });

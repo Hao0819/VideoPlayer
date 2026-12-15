@@ -14,7 +14,10 @@ import Video, {
   type VideoRef,
 } from 'react-native-video';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { ActionSheet, type SheetAction } from '../components/ActionSheet';
 import { useI18n } from '../i18n/I18nProvider';
+import { setFolderCover } from '../db';
+import { UNCATEGORISED_ID } from '../services/library';
 import { MIN_TOUCH, colors, fontSize, spacing } from '../theme';
 import type { RootStackParamList } from '../navigation/types';
 
@@ -53,7 +56,7 @@ function formatTime(seconds: number): string {
 export function PlayerScreen({ route, navigation }: Props) {
   const insets = useSafeAreaInsets();
   const { t } = useI18n();
-  const { assetId, title } = route.params;
+  const { uri, assetId, folderId, title } = route.params;
 
   const videoRef = useRef<VideoRef>(null);
 
@@ -65,6 +68,37 @@ export function PlayerScreen({ route, navigation }: Props) {
   const [failed, setFailed] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
   const [trackWidth, setTrackWidth] = useState(0);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+
+  // The menu only offers what this video can actually do. A cover belongs to
+  // a real folder row, and Uncategorised is the absence of one; moving and
+  // setting a cover both need the database row, which something played from
+  // outside the library does not have.
+  const menuActions: SheetAction[] = [];
+  if (assetId && folderId && folderId !== UNCATEGORISED_ID) {
+    menuActions.push({
+      label: t('player.setCover'),
+      onPress: () => {
+        setMenuOpen(false);
+        setFolderCover(folderId, assetId)
+          .then(() => setNote(t('player.coverSet')))
+          .catch(() => setNote(t('player.coverFailed')));
+      },
+    });
+  }
+  if (assetId && folderId) {
+    menuActions.push({
+      label: t('player.moveTo'),
+      onPress: () => {
+        setMenuOpen(false);
+        navigation.navigate('MoveTo', {
+          assetIds: [assetId],
+          fromFolderId: folderId,
+        });
+      },
+    });
+  }
 
   const rate = RATES[rateIndex] ?? 1;
 
@@ -163,13 +197,23 @@ export function PlayerScreen({ route, navigation }: Props) {
         <Text style={styles.title} numberOfLines={1}>
           {title ?? t('player.untitled')}
         </Text>
-        <View style={styles.iconButton} />
+        {menuActions.length > 0 ? (
+          <Pressable
+            onPress={() => setMenuOpen(true)}
+            style={styles.iconButton}
+            accessibilityRole="button"
+            accessibilityLabel={t('common.moreActions')}>
+            <Text style={styles.icon}>⋯</Text>
+          </Pressable>
+        ) : (
+          <View style={styles.iconButton} />
+        )}
       </View>
 
       <Pressable onPress={onSurfacePress} style={styles.surface}>
         <Video
           ref={videoRef}
-          source={{ uri: assetId }}
+          source={{ uri }}
           style={StyleSheet.absoluteFill}
           paused={paused}
           rate={rate}
@@ -243,9 +287,15 @@ export function PlayerScreen({ route, navigation }: Props) {
       </View>
 
       <View style={styles.infoCard}>
-        <Text style={styles.infoStrong}>{t('player.engine')}</Text>
+        <Text style={styles.infoStrong}>{note ?? t('player.engine')}</Text>
         <Text style={styles.infoBody}>{t('player.engineBody')}</Text>
       </View>
+
+      <ActionSheet
+        visible={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        actions={menuActions}
+      />
     </View>
   );
 }

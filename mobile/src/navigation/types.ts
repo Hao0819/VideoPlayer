@@ -22,8 +22,23 @@ export type RootStackParamList = {
   Folder: { folderId: string; name: string };
   /** 9 Private folder unlock; replaces itself with Folder once passed */
   Unlock: { folderId: string; name: string };
-  /** 7 Video playback */
-  Player: { assetId: string; title?: string };
+  /**
+   * 7 Video playback.
+   *
+   * uri is the file that plays; assetId is its database row, which is what
+   * "set as folder cover" and "move to" act on. They were one field called
+   * assetId that held a path, which is how the photo viewer ended up with a
+   * file path in its title bar.
+   *
+   * Both the row and the folder are optional, because not everything that
+   * can be played has been imported.
+   */
+  Player: {
+    uri: string;
+    assetId?: string;
+    folderId?: string;
+    title?: string;
+  };
   /**
    * 8 Photo viewer.
    *
