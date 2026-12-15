@@ -34,6 +34,7 @@ import { useI18n } from '../i18n/I18nProvider';
 import { setFolderCover } from '../db';
 import { UNCATEGORISED_ID, loadFolderContents } from '../services/library';
 import { applyOrder, isReversed } from '../services/folderOrder';
+import { isAutoplayOn, setAutoplayOn } from '../services/playbackPrefs';
 import {
   lockLandscape,
   lockPortrait,
@@ -113,6 +114,17 @@ export function PlayerScreen({ route, navigation }: Props) {
    * item again is also a fresh player.
    */
   const [playToken, setPlayToken] = useState(0);
+
+  /** Whether finishing a video starts the next one. Remembered. */
+  const [autoplay, setAutoplay] = useState(true);
+
+  // onEnd is defined before the things it needs at the end of a video, so it
+  // reads them from refs that later lines fill in. Ordering the file the
+  // other way round would put the player's own callbacks below the list of
+  // what is in the folder, which is harder to follow than this is.
+  const autoplayRef = useRef(true);
+  const nextVideoRef = useRef<MediaItem | null>(null);
+  const openItemRef = useRef<((item: MediaItem) => void) | null>(null);
   const [rate, setRate] = useState<number>(1);
   const [position, setPosition] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -164,6 +176,21 @@ export function PlayerScreen({ route, navigation }: Props) {
       },
     });
   }
+  menuActions.push({
+    label: t('player.autoplay'),
+    selected: autoplay,
+    onPress: () => {
+      setMenuOpen(false);
+      const next = !autoplay;
+      setAutoplay(next);
+      setAutoplayOn(next).catch(() => {
+        // Saving failed, so it is on again next time. The run this sitting
+        // follows the choice either way, which is what was asked for.
+      });
+      setNote(next ? t('player.autoplayOn') : t('player.autoplayOff'));
+    },
+  });
+
   if (assetId && folderId) {
     menuActions.push({
       label: t('player.moveTo'),
@@ -176,6 +203,16 @@ export function PlayerScreen({ route, navigation }: Props) {
       },
     });
   }
+
+  useEffect(() => {
+    let live = true;
+    isAutoplayOn().then(on => {
+      if (live) setAutoplay(on);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
 
   // What else is in this folder, so the space under the video is not empty.
   useEffect(() => {
@@ -258,6 +295,12 @@ export function PlayerScreen({ route, navigation }: Props) {
   }, []);
 
   const onEnd = useCallback(() => {
+    const next = nextVideoRef.current;
+    const start = openItemRef.current;
+    if (autoplayRef.current && next !== null && start !== null) {
+      start(next);
+      return;
+    }
     setEnded(true);
     setPaused(true);
     setControlsVisible(true);
@@ -455,6 +498,24 @@ export function PlayerScreen({ route, navigation }: Props) {
   const upNext = siblings.filter(item =>
     assetId === undefined ? item.uri !== uri : item.assetId !== assetId,
   );
+
+  /**
+   * The video after this one in the folder, in the order the grid shows.
+   *
+   * Photos in between are stepped over rather than stopping the run: a
+   * photo is not something that ends, so autoplay has nothing to hand it.
+   */
+  const here = siblings.findIndex(item =>
+    assetId === undefined ? item.uri === uri : item.assetId === assetId,
+  );
+  const nextVideo =
+    here < 0
+      ? null
+      : (siblings.slice(here + 1).find(item => item.type === 'video') ?? null);
+
+  autoplayRef.current = autoplay;
+  nextVideoRef.current = nextVideo;
+  openItemRef.current = openItem;
 
   const listHeader = (
     <View>
