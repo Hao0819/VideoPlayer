@@ -152,5 +152,4 @@ docs/                      setup notes, navigation, remaining work
 
 ## License
 
-No license has been chosen yet, so all rights are reserved by default. Add one
-before inviting contributions.
+[MIT](LICENSE).
