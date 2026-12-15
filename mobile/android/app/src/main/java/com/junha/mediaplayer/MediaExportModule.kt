@@ -48,7 +48,11 @@ class MediaExportModule(context: ReactApplicationContext) :
    */
   private val extraExtensions =
       mapOf(
+          // The registered spelling, and the one MediaMetadataRetriever
+          // actually reports. Android's own table knew the second on the
+          // phone this was tested against, but not every table will.
           "video/mp2t" to "ts",
+          "video/mp2ts" to "ts",
           "video/x-matroska" to "mkv",
           "video/x-ms-wmv" to "wmv",
           "video/x-flv" to "flv",

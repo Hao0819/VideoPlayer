@@ -42,7 +42,11 @@ const EXTENSIONS: Readonly<Record<string, string>> = {
   // A transport stream, which is what a lot of downloaded video is. Its
   // subtype is nothing like its extension, which is why it needs naming
   // here: nine of these landed with no name at all before.
+  // Two spellings. The registered type is mp2t, but a phone's own metadata
+  // reports mp2ts -- which is what these nine turned out to be -- and either
+  // can reach us depending on who was asked.
   'video/mp2t': 'ts',
+  'video/mp2ts': 'ts',
   'video/x-ms-wmv': 'wmv',
   'video/x-flv': 'flv',
   'video/x-m4v': 'm4v',
