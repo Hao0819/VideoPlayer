@@ -40,17 +40,6 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Player'>;
 /** The speeds the sheet offers. */
 const RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 3] as const;
 
-/**
- * How the picture fills the frame.
- *
- * contain fits the whole picture and leaves bars; cover fills the frame and
- * crops the overflow; stretch fills it by distorting. react-native-video
- * takes these directly. Full screen is a separate thing and does both: it
- * gives the picture the whole display and turns it to suit.
- */
-const FITS = ['contain', 'cover', 'stretch'] as const;
-type Fit = (typeof FITS)[number];
-
 /** How long the controls stay up after a tap, while playing. */
 const CONTROLS_TIMEOUT_MS = 3000;
 
@@ -101,7 +90,6 @@ export function PlayerScreen({ route, navigation }: Props) {
 
   const [paused, setPaused] = useState(false);
   const [rate, setRate] = useState<number>(1);
-  const [fit, setFit] = useState<Fit>('contain');
   const [position, setPosition] = useState(0);
   const [duration, setDuration] = useState(0);
   const [ended, setEnded] = useState(false);
@@ -114,7 +102,6 @@ export function PlayerScreen({ route, navigation }: Props) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [speedOpen, setSpeedOpen] = useState(false);
   const [speedAnchor, setSpeedAnchor] = useState<Anchor | null>(null);
-  const [fitOpen, setFitOpen] = useState(false);
   const [note, setNote] = useState<string | null>(null);
 
   const { uri, assetId, title } = current;
@@ -168,13 +155,13 @@ export function PlayerScreen({ route, navigation }: Props) {
   // Hide the controls again while playback runs. Paused, ended or failed they
   // stay up: there is nothing to watch underneath them.
   useEffect(() => {
-    if (!controlsVisible || paused || ended || failed) return;
+    if (!controlsVisible || paused || ended || failed || speedOpen) return;
     const timer = setTimeout(
       () => setControlsVisible(false),
       CONTROLS_TIMEOUT_MS,
     );
     return () => clearTimeout(timer);
-  }, [controlsVisible, paused, ended, failed]);
+  }, [controlsVisible, paused, ended, failed, speedOpen]);
 
   /**
    * Full screen turns the display to suit the video, the way a phone player
@@ -360,16 +347,6 @@ export function PlayerScreen({ route, navigation }: Props) {
     });
   }, []);
 
-  const fitActions: SheetAction[] = FITS.map(value => ({
-    label: t(`player.fit_${value}` as const),
-    selected: value === fit,
-    onPress: () => {
-      setFit(value);
-      setFitOpen(false);
-      setControlsVisible(true);
-    },
-  }));
-
   const progress = duration > 0 ? Math.min(1, position / duration) : 0;
   const upNext = siblings.filter(item =>
     assetId === undefined ? item.uri !== uri : item.assetId !== assetId,
@@ -377,29 +354,6 @@ export function PlayerScreen({ route, navigation }: Props) {
 
   const listHeader = (
     <View>
-      <View style={styles.options}>
-        <Pressable
-          ref={speedButtonRef}
-          onPress={openSpeed}
-          style={styles.option}
-          accessibilityRole="button"
-          accessibilityLabel={t('player.speed')}>
-          <Text style={styles.optionLabel}>{t('player.speed')}</Text>
-          <Text style={styles.optionValue}>{rate}×</Text>
-        </Pressable>
-
-        <Pressable
-          onPress={() => setFitOpen(true)}
-          style={styles.option}
-          accessibilityRole="button"
-          accessibilityLabel={t('player.fit')}>
-          <Text style={styles.optionLabel}>{t('player.fit')}</Text>
-          <Text style={styles.optionValue}>
-            {t(`player.fit_${fit}` as const)}
-          </Text>
-        </Pressable>
-      </View>
-
       {note !== null ? (
         <View style={styles.infoCard}>
           <Text style={styles.infoStrong}>{note}</Text>
@@ -449,7 +403,7 @@ export function PlayerScreen({ route, navigation }: Props) {
           style={StyleSheet.absoluteFill}
           paused={paused}
           rate={rate}
-          resizeMode={fit}
+          resizeMode="contain"
           onLoad={onLoad}
           onProgress={onProgress}
           onEnd={onEnd}
@@ -520,6 +474,15 @@ export function PlayerScreen({ route, navigation }: Props) {
                 <View style={styles.timesRight}>
                   <Text style={styles.time}>{formatTime(duration)}</Text>
                   <Pressable
+                    ref={speedButtonRef}
+                    onPress={openSpeed}
+                    style={styles.speedButton}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('player.speed')}>
+                    <Text style={styles.speedLabel}>{rate}×</Text>
+                  </Pressable>
+                  <Pressable
                     onPress={() => setFullscreen(prev => !prev)}
                     style={styles.fullscreenButton}
                     hitSlop={8}
@@ -587,13 +550,6 @@ export function PlayerScreen({ route, navigation }: Props) {
         accessibilityLabel={t('common.cancel')}
       />
 
-      <ActionSheet
-        visible={fitOpen}
-        onClose={() => setFitOpen(false)}
-        title={t('player.fit')}
-        body={t('player.fitHint')}
-        actions={fitActions}
-      />
     </View>
   );
 }
@@ -696,6 +652,16 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: fontSize.meta,
   },
+  speedButton: {
+    minWidth: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  speedLabel: {
+    color: '#FFFFFF',
+    fontSize: fontSize.meta,
+    fontWeight: '700',
+  },
   fullscreenButton: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -729,34 +695,6 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     fontSize: fontSize.label,
     textAlign: 'center',
-  },
-  options: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    paddingTop: spacing.lg,
-    paddingHorizontal: 20,
-  },
-  option: {
-    minHeight: 56,
-    minWidth: 84,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.xs,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2,
-  },
-  optionLabel: {
-    color: colors.textSecondary,
-    fontSize: fontSize.meta,
-  },
-  optionValue: {
-    color: colors.textPrimary,
-    fontSize: fontSize.chip,
-    fontWeight: '600',
   },
   infoCard: {
     marginTop: spacing.md,
