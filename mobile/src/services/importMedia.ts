@@ -39,7 +39,36 @@ const EXTENSIONS: Readonly<Record<string, string>> = {
   'video/3gpp': '3gp',
   'video/x-msvideo': 'avi',
   'video/mpeg': 'mpg',
+  // A transport stream, which is what a lot of downloaded video is. Its
+  // subtype is nothing like its extension, which is why it needs naming
+  // here: nine of these landed with no name at all before.
+  'video/mp2t': 'ts',
+  'video/x-ms-wmv': 'wmv',
+  'video/x-flv': 'flv',
+  'video/x-m4v': 'm4v',
+  'video/3gpp2': '3g2',
+  'video/ogg': 'ogv',
+  'image/tiff': 'tif',
 };
+
+/**
+ * An extension for a type, falling back to the type's own subtype.
+ *
+ * The table above only needs to carry the types whose extension is not just
+ * the subtype. Everything else -- and everything a future phone invents --
+ * can be read off the mime type, which beats landing a file with no name at
+ * all: that is what made these impossible to export.
+ */
+function extensionFromMime(mime: string): string | undefined {
+  const known = EXTENSIONS[mime];
+  if (known !== undefined) return known;
+
+  const slash = mime.indexOf('/');
+  if (slash < 0) return undefined;
+
+  const subtype = mime.slice(slash + 1).replace(/^(x-|vnd\.)/, '');
+  return /^[a-z0-9]{2,8}$/.test(subtype) ? subtype : undefined;
+}
 
 /** Which of the three steps an item is on. */
 export type ImportStage = 'waiting' | 'copying' | 'verifying' | 'done' | 'failed';
@@ -77,7 +106,8 @@ export type ImportOutcome = {
 };
 
 function fileNameFor(item: MediaItem): string {
-  const ext = item.mimeType ? EXTENSIONS[item.mimeType] : undefined;
+  const ext =
+    item.mimeType === undefined ? undefined : extensionFromMime(item.mimeType);
   const base = newId();
   return ext ? `${base}.${ext}` : base;
 }

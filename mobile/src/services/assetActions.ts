@@ -12,6 +12,7 @@ import {
   newId,
 } from '../db';
 import { MEDIA_DIR } from './importMedia';
+import { exportFile } from './mediaExport';
 
 /** How a batch of items fared. */
 export type BulkResult = {
@@ -29,17 +30,23 @@ function extensionOf(path: string): string {
 }
 
 /**
- * Whether this file can go back to the gallery.
+ * Whether camera-roll can be trusted with this file. Only for the fallback
+ * path: the native one reads the file's real type and needs no name.
  *
  * camera-roll decides the MediaStore bucket from the file's extension, not
  * from the type option: on Android Q and above that option is only read on
  * the pre-Q branch. A file with no extension therefore lands in Images with a
  * null mime type, whatever it actually is.
  *
- * This asks the stored path, which is the file being handed over. It used to
+ * It asks the stored path, which is the file being handed over. It used to
  * ask fileName, which is the name the gallery gave the item and on Android
  * is its numeric media id -- no extension on any of them, so every export
  * was skipped and the feature did nothing at all.
+ *
+ * Even against the stored path this still turned away whole formats, because
+ * the name only carries an extension when the import recognised the type.
+ * Nine transport streams had no name to go by. That is what the native path
+ * fixes; this is what is left for Android 9.
  */
 function canExport(privatePath: string): boolean {
   return extensionOf(privatePath) !== '';
@@ -56,22 +63,42 @@ function canExport(privatePath: string): boolean {
  * may do for media it writes itself, and the file is read from our own
  * storage.
  */
+/** An export, plus how many the gallery would not take. */
+export type ExportResult = BulkResult & {
+  /** Went to Downloads because the gallery refused the format. */
+  toDownloads: number;
+};
+
 export async function exportToGallery(
   assetIds: readonly string[],
-): Promise<BulkResult> {
+): Promise<ExportResult> {
   const assets = await getAssets(assetIds);
   let ok = 0;
   let failed = 0;
   let skipped = 0;
+  let toDownloads = 0;
 
   for (const asset of assets) {
+    const isVideo = asset.type === 'video';
+
+    // The native path reads the file's real type and writes it into
+    // MediaStore itself, so a name without an extension is no obstacle.
+    const landed = await exportFile(asset.privatePath, isVideo);
+    if (landed !== null) {
+      ok++;
+      if (landed === 'downloads') toDownloads++;
+      continue;
+    }
+
+    // Android 9 and below, or a build whose native side is older than this
+    // file. camera-roll reads the extension, so the old guard still applies.
     if (!canExport(asset.privatePath)) {
       skipped++;
       continue;
     }
     try {
       await CameraRoll.saveAsset(`file://${asset.privatePath}`, {
-        type: asset.type === 'video' ? 'video' : 'photo',
+        type: isVideo ? 'video' : 'photo',
       });
       ok++;
     } catch {
@@ -79,7 +106,7 @@ export async function exportToGallery(
     }
   }
 
-  return { ok, failed, skipped };
+  return { ok, failed, skipped, toDownloads };
 }
 
 /**

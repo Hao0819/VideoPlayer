@@ -357,10 +357,16 @@ export function FolderScreen({ route, navigation }: Props) {
                 failed: String(result.failed),
                 skipped: String(result.skipped),
               })
-            : t('folder.exported', {
-                ok: String(result.ok),
-                failed: String(result.failed),
-              }),
+            : result.toDownloads > 0
+              ? t('folder.exportedToDownloads', {
+                  ok: String(result.ok),
+                  failed: String(result.failed),
+                  downloads: String(result.toDownloads),
+                })
+              : t('folder.exported', {
+                  ok: String(result.ok),
+                  failed: String(result.failed),
+                }),
         );
         endSelecting();
       })

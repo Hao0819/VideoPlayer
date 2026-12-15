@@ -110,8 +110,10 @@ const en = {
   'folder.deleteFolderFailed': 'Could not delete the folder.',
   'folder.exporting': 'Copying back to the gallery...',
   'folder.exported': '{ok} exported, {failed} failed. The app keeps its copies.',
+  'folder.exportedToDownloads':
+    '{ok} exported, {failed} failed. {downloads} of them went to Downloads rather than the gallery, which does not take their format.',
   'folder.exportedWithSkips':
-    '{ok} exported, {failed} failed, {skipped} skipped for having no file extension, which the gallery needs to tell a video from a photo.',
+    '{ok} exported, {failed} failed, {skipped} skipped: this build cannot read their format, so there is no safe name to give them.',
   'folder.exportFailed': 'The export did not run. Nothing left the app.',
   'folder.deleteTitle': 'Delete {count} items?',
   'folder.deleteBody':
@@ -317,8 +319,10 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'folder.deleteFolderFailed': '删除文件夹失败。',
   'folder.exporting': '正在复制回相册…',
   'folder.exported': '成功 {ok} 项,失败 {failed} 项。App 里的副本仍然保留。',
+  'folder.exportedToDownloads':
+    '成功 {ok} 项,失败 {failed} 项。其中 {downloads} 项相册不收这个格式,已放进「下载」。',
   'folder.exportedWithSkips':
-    '成功 {ok} 项,失败 {failed} 项,跳过 {skipped} 项:这些文件没有扩展名,相册靠它区分视频和照片。',
+    '成功 {ok} 项,失败 {failed} 项,跳过 {skipped} 项:这个版本读不出它们的格式,没法安全命名。',
   'folder.exportFailed': '导出没有执行,没有任何东西离开 App。',
   'folder.deleteTitle': '删除 {count} 项?',
   'folder.deleteBody':
