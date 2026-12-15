@@ -178,12 +178,19 @@ they had walked away from. What was already copied and recorded stays.
 
 ## Known gaps
 
-### A share reports no size, so a bad copy cannot be caught
-An import from the gallery is checked against the size the gallery reported.
-A share reports none, so the check falls back to "the file exists and is not
-empty". A 3.4 GB file whose contents are a 1x1 PNG arrived this way and was
-recorded as a video; nothing in the import could have known. Worth a sanity
-check against what the file claims to be.
+### Nothing checks that an imported file is the kind of file it claims
+A 3.4 GB item came in from the gallery picker as video/mp4 and is not a video:
+it opens with a complete 1x1 PNG header and carries high-entropy data from
+there, which is how an app hides something behind a thumbnail a gallery will
+accept. MediaStore reported it as a video of that size and the copy matched to
+the byte, so the size check this import does passed and was right to -- the
+file really is that large. The gap is that nothing looks at what is inside.
+Reading the first bytes and comparing them against the declared type would
+have caught it for the cost of one read, and the same check would catch a
+truncated download recorded as media.
+
+Its MediaStore row is gone, deleted along with the other originals after the
+import, so there is nothing left to look the original up by.
 
 ## Larger
 
