@@ -127,7 +127,7 @@ export async function listAssets(options: {
   const result = await db.execute(
     `SELECT * FROM assets
       WHERE ${folderSql}${typeSql}
-      ORDER BY imported_at DESC
+      ORDER BY position ASC, imported_at DESC
       LIMIT ? OFFSET ?`,
     [
       ...folderParams,
@@ -138,6 +138,31 @@ export async function listAssets(options: {
   );
 
   return result.rows.map(toAsset);
+}
+
+/**
+ * Write a hand-arranged order across a folder's assets.
+ *
+ * Positions start at 1, leaving 0 to mean "never placed": anything imported
+ * or moved in later keeps its 0 and sorts above all of these, which is where
+ * a new arrival goes.
+ *
+ * One transaction. A half-written order is a shuffled folder, which looks
+ * like data loss even though nothing is lost.
+ */
+export async function setAssetPositions(
+  orderedIds: readonly string[],
+): Promise<void> {
+  if (orderedIds.length === 0) return;
+  const db = await getDatabase();
+  await db.transaction(async tx => {
+    for (let i = 0; i < orderedIds.length; i++) {
+      await tx.execute('UPDATE assets SET position = ? WHERE id = ?', [
+        i + 1,
+        orderedIds[i] as string,
+      ]);
+    }
+  });
 }
 
 /** The newest imports across every folder, for "Recently added". */

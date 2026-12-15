@@ -1,4 +1,10 @@
-import React, { useCallback, useLayoutEffect, useMemo, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from 'react';
 import {
   Modal,
   Pressable,
@@ -7,13 +13,19 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ActionSheet, type SheetAction } from '../components/ActionSheet';
 import { ThumbnailGrid } from '../components/ThumbnailGrid';
 import { useI18n } from '../i18n/I18nProvider';
-import { deleteFolder, renameFolder, setFolderCover } from '../db';
+import {
+  deleteFolder,
+  renameFolder,
+  setAssetPositions,
+  setFolderCover,
+} from '../db';
 import { deleteAssets, exportToGallery } from '../services/assetActions';
 import { UNCATEGORISED_ID, loadFolderContents } from '../services/library';
 import type { MediaItem } from '../services/mediaLibrary';
@@ -49,6 +61,7 @@ export function FolderScreen({ route, navigation }: Props) {
   const [failed, setFailed] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [choosingCover, setChoosingCover] = useState(false);
+  const [reversed, setReversed] = useState(false);
   const [busy, setBusy] = useState(false);
 
   /** Picked asset ids, in the order picked; empty means normal mode. */
@@ -64,6 +77,43 @@ export function FolderScreen({ route, navigation }: Props) {
   // Uncategorised is the absence of a folder row, not a folder: there is
   // nothing to rename and nothing to delete.
   const isRealFolder = folderId !== UNCATEGORISED_ID;
+
+  /*
+   * Which way round this folder reads, remembered per folder.
+   *
+   * Not a column on the folder row: Uncategorised has no row, and this is a
+   * way of looking at a folder rather than anything about its contents.
+   */
+  const reverseKey = `folder-reversed:${folderId}`;
+
+  useEffect(() => {
+    let live = true;
+    AsyncStorage.getItem(reverseKey)
+      .then(value => {
+        if (live) setReversed(value === '1');
+      })
+      .catch(() => {
+        // The order it was last left in is not worth an error on screen.
+      });
+    return () => {
+      live = false;
+    };
+  }, [reverseKey]);
+
+  const toggleReversed = useCallback(() => {
+    setReversed(prev => {
+      const next = !prev;
+      AsyncStorage.setItem(reverseKey, next ? '1' : '0').catch(() => {});
+      return next;
+    });
+  }, [reverseKey]);
+
+  // Reversing is a way of reading the folder, so it is applied here rather
+  // than written into the stored order.
+  const shown = useMemo(
+    () => (reversed ? [...items].reverse() : items),
+    [items, reversed],
+  );
 
   const reload = useCallback(
     () =>
@@ -157,15 +207,25 @@ export function FolderScreen({ route, navigation }: Props) {
     [selecting, choosingCover, toggle, navigation, folderId, t],
   );
 
-  const onLongPressItem = useCallback(
-    (item: MediaItem) => {
-      // Picking a cover is a single tap. Nothing good comes of starting a
-      // multi-selection underneath it.
-      if (selecting || choosingCover) return;
-      setSelecting(true);
-      toggle(item);
+  /**
+   * Keep a hand-arranged order.
+   *
+   * The grid hands back what is on screen, which is reversed when the folder
+   * is being read that way, so it is turned back before it is stored: what
+   * is kept is the folder's order, not the view of it.
+   *
+   * Written optimistically. The grid has already shown the result, and
+   * re-reading would only put the same thing back a moment later.
+   */
+  const onReorder = useCallback(
+    (next: readonly MediaItem[]) => {
+      setItems(reversed ? [...next].reverse() : next);
+      const ids = (reversed ? [...next].reverse() : next)
+        .map(item => item.assetId)
+        .filter((id): id is string => id !== undefined);
+      setAssetPositions(ids).catch(() => setNote(t('folder.reorderFailed')));
     },
-    [selecting, choosingCover, toggle],
+    [reversed, t],
   );
 
   const endSelecting = useCallback(() => {
@@ -211,7 +271,7 @@ export function FolderScreen({ route, navigation }: Props) {
           )
         : undefined,
       headerRight:
-        !picking && isRealFolder
+        !picking
           ? () => (
               <Pressable
                 onPress={() => setMenuOpen(true)}
@@ -302,43 +362,75 @@ export function FolderScreen({ route, navigation }: Props) {
 
   const folderActions: SheetAction[] = [
     {
-      label: t('folder.setCover'),
+      label: t('folder.select'),
       onPress: () => {
         setMenuOpen(false);
         setNote(null);
-        setChoosingCover(true);
+        setSelecting(true);
       },
     },
     {
-      label: t('folder.rename'),
+      label: t('folder.reverse'),
       onPress: () => {
         setMenuOpen(false);
-        setDraftName(name);
-        setRenaming(true);
-      },
-    },
-    {
-      label: t('folder.deleteFolder'),
-      tone: 'danger',
-      onPress: () => {
-        setMenuOpen(false);
-        setConfirmFolderDelete(true);
+        setNote(null);
+        toggleReversed();
       },
     },
   ];
 
+  // Selecting and reversing apply to anything with items in it. The rest
+  // need a folder row, and Uncategorised is the absence of one -- but it
+  // still has to offer the menu, or there is no way to select in it and so
+  // no way to move anything out.
+  if (isRealFolder) {
+    folderActions.push(
+      {
+        label: t('folder.setCover'),
+        onPress: () => {
+          setMenuOpen(false);
+          setNote(null);
+          setChoosingCover(true);
+        },
+      },
+      {
+        label: t('folder.rename'),
+        onPress: () => {
+          setMenuOpen(false);
+          setDraftName(name);
+          setRenaming(true);
+        },
+      },
+      {
+        label: t('folder.deleteFolder'),
+        tone: 'danger',
+        onPress: () => {
+          setMenuOpen(false);
+          setConfirmFolderDelete(true);
+        },
+      },
+    );
+  }
+
+  const counts = t('folder.counts', {
+    videos: String(videoCount),
+    photos: String(photoCount),
+  });
+
+  // The counts are what this line is for. The drag hint rides along under
+  // them because holding a tile is not something a grid shows you it can do,
+  // and it drops away once there is nothing to rearrange.
+  let meta: string;
+  if (note !== null) meta = note;
+  else if (selecting) meta = t('folder.selectHint');
+  else if (choosingCover) meta = t('folder.chooseCoverHint');
+  else if (items.length > 1) meta = `${counts}\n${t('folder.dragHint')}`;
+  else meta = counts;
+
   const header = (
     <View style={styles.header}>
       <Text style={styles.meta} numberOfLines={2}>
-        {note ??
-          (selecting
-            ? t('folder.selectHint')
-            : choosingCover
-              ? t('folder.chooseCoverHint')
-              : t('folder.counts', {
-                  videos: String(videoCount),
-                  photos: String(photoCount),
-                }))}
+        {meta}
       </Text>
     </View>
   );
@@ -346,11 +438,11 @@ export function FolderScreen({ route, navigation }: Props) {
   return (
     <View style={styles.root}>
       <ThumbnailGrid
-        items={items}
+        items={shown}
         header={header}
         selection={selection}
         onPressItem={onPressItem}
-        onLongPressItem={onLongPressItem}
+        onReorder={picking ? undefined : onReorder}
         bottomInset={insets.bottom + (selecting ? 150 : 0)}
         empty={
           <View style={styles.emptyCard}>

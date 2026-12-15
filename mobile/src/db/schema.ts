@@ -55,6 +55,21 @@ const MIGRATIONS: ReadonlyArray<readonly string[]> = [
     'CREATE INDEX idx_assets_type ON assets (type)',
     'CREATE INDEX idx_assets_imported ON assets (imported_at DESC)',
   ],
+
+  // 1 -> 2: a place to keep an order the user arranged by hand.
+  //
+  // Zero for everything, including everything imported from here on, and
+  // listing falls back to imported_at within a position -- so a folder
+  // nobody has rearranged reads newest-first exactly as it did before, and
+  // nothing had to be backfilled.
+  //
+  // A drag writes 1..n across the whole folder. Anything imported or moved
+  // in afterwards keeps its 0 and so lands at the top, which is where a new
+  // arrival belonged before any of this.
+  [
+    'ALTER TABLE assets ADD COLUMN position INTEGER NOT NULL DEFAULT 0',
+    'CREATE INDEX idx_assets_position ON assets (folder_id, position)',
+  ],
 ];
 
 /** The version a fresh or fully migrated database reports. */
