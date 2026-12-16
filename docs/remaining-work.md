@@ -350,3 +350,25 @@ reused.
 **What it does not solve.** A zip is a container, so the files inside have
 whatever formats they have. A zip of AV1 clips still will not play on this
 phone.
+
+## Converting a transport stream to mp4 (written, not yet run on a device)
+
+Player menu -> "Convert to mp4", shown only when the file's bytes are an MPEG
+transport stream (read from the file, not its name: one is called .mp4).
+`RemuxModule.kt` uses Media3's Transformer, which reads with the parser the
+player uses and copies audio and video across without re-encoding.
+
+This is the second attempt. The first used MediaExtractor, stopped reading
+after about ten seconds and deleted the originals. What is different:
+
+- The original is never modified, moved or deleted. The mp4 is a new file and
+  a new row in the same folder, named "<name> (mp4)".
+- The result is checked without needing the length of the source, which a
+  transport stream does not have: the file must be at least 75 % of the
+  original's size, and the mp4 must report a length. Otherwise the file this
+  run wrote is removed and no row is added.
+- Free space of about 1.1x the file is required before starting.
+
+Untested: whether Transformer reads a whole damaged stream (the library's
+22242 has about 1.9 MB of garbage at the end), how long a 4.7 GB file takes,
+and whether the app stays alive that long. First try the 11 MB file.

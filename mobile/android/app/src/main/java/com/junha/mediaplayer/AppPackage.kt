@@ -17,6 +17,7 @@ class AppPackage : ReactPackage {
           BiometricModule(reactContext),
           MediaExportModule(reactContext),
           ZipModule(reactContext),
+          RemuxModule(reactContext),
       )
 
   override fun createViewManagers(

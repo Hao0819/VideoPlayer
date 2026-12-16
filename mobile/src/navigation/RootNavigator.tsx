@@ -1,6 +1,7 @@
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { FolderScreen } from '../screens/FolderScreen';
+import { ConvertScreen } from '../screens/ConvertScreen';
 import { ImportingScreen } from '../screens/ImportingScreen';
 import { RecentScreen } from '../screens/RecentScreen';
 import { MoveToScreen } from '../screens/MoveToScreen';
@@ -39,6 +40,7 @@ export function RootNavigator() {
         }}>
         <Stack.Screen name="Folder" component={FolderScreen} />
         <Stack.Screen name="Importing" component={ImportingScreen} />
+        <Stack.Screen name="ConvertToMp4" component={ConvertScreen} />
         <Stack.Screen name="Recent" component={RecentScreen} />
       </Stack.Group>
 

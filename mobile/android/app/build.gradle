@@ -133,6 +133,12 @@ dependencies {
     // resolves, 1.8.0 at the time of writing.
     compileOnly("androidx.media3:media3-exoplayer:1.8.0")
 
+    // Rewrites a transport stream as an mp4 without re-encoding it. Unlike
+    // the exoplayer line above this one is implementation: the library does
+    // not ship the transformer, so it has to come with the app. It resolves
+    // to the same 1.8.0 exoplayer the library already uses.
+    implementation("androidx.media3:media3-transformer:1.8.0")
+
     if (hermesEnabled.toBoolean()) {
         implementation("com.facebook.react:hermes-android")
     } else {
