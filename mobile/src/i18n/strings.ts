@@ -106,6 +106,9 @@ const en = {
   'folder.lockUnavailable':
     'The phone will not verify anyone right now, so this folder would not reopen. It reported: {reason}',
   'folder.reverse': 'Reverse the order',
+  'folder.sortByName': 'Sort by file name',
+  'folder.sortedByName': 'Sorted by file name.',
+  'folder.sortFailed': 'Could not sort this folder.',
   'folder.setCover': 'Set folder cover',
   'folder.chooseCover': 'Choose a cover',
   'folder.chooseCoverHint': 'Tap an item to use it as the cover.',
@@ -370,6 +373,9 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'folder.lockUnavailable':
     '手机现在不肯验证任何人,加了锁就打不开了。它给出的原因是:{reason}',
   'folder.reverse': '反转顺序',
+  'folder.sortByName': '按文件名排序',
+  'folder.sortedByName': '已按文件名排序。',
+  'folder.sortFailed': '这个文件夹排序失败。',
   'folder.setCover': '设置封面',
   'folder.chooseCover': '选一项作为封面',
   'folder.chooseCoverHint': '点一下任意一项,把它设成这个文件夹的封面。',

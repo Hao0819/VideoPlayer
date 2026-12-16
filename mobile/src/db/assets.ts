@@ -1,6 +1,7 @@
 import { getDatabase, newId } from './database';
 import type { Asset, MediaFilter } from './types';
 import type { Scalar } from '@op-engineering/op-sqlite';
+import { compareNatural } from '../services/naturalOrder';
 
 /**
  * Turn a filter into a SQL fragment plus its parameters.
@@ -152,6 +153,37 @@ export async function listAssets(options: {
   );
 
   return result.rows.map(toAsset);
+}
+
+/**
+ * Put one folder in file-name order, numbers counted as numbers, so 2 comes
+ * before 10.
+ *
+ * Order is imported_at newest first, then position. Everything in the folder
+ * therefore gets the same imported_at -- the newest it already has, so the
+ * folder keeps its place among recent imports -- and position decides. Only
+ * the order changes: no file is touched and none is added or removed.
+ */
+export async function sortFolderByName(folderId: string | null): Promise<void> {
+  const assets = await listAssets({ folderId, limit: -1 });
+  if (assets.length === 0) return;
+
+  const ordered = [...assets].sort((a, b) =>
+    compareNatural(a.fileName, b.fileName),
+  );
+  const stamp = Math.max(...assets.map(asset => asset.importedAt));
+
+  const db = await getDatabase();
+  await db.transaction(async tx => {
+    for (let i = 0; i < ordered.length; i++) {
+      const asset = ordered[i];
+      if (asset === undefined) continue;
+      await tx.execute(
+        'UPDATE assets SET imported_at = ?, position = ? WHERE id = ?',
+        [stamp, i, asset.id],
+      );
+    }
+  });
 }
 
 /** Record where a video's thumbnail was written. */

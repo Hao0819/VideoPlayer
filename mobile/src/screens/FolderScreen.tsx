@@ -25,6 +25,7 @@ import {
   renameFolder,
   setFolderCover,
   setFolderPrivate,
+  sortFolderByName,
 } from '../db';
 import { lockStatus } from '../services/biometric';
 import type { LockStatus } from '../services/biometric';
@@ -456,6 +457,17 @@ export function FolderScreen({ route, navigation }: Props) {
   // Reversing is how you read any folder, Uncategorised included. The rest
   // need a folder row to act on, and Uncategorised is the absence of one.
   const folderActions: SheetAction[] = [
+    {
+      label: t('folder.sortByName'),
+      onPress: () => {
+        setMenuOpen(false);
+        setNote(null);
+        sortFolderByName(folderId === UNCATEGORISED_ID ? null : folderId)
+          .then(() => reload())
+          .then(() => setNote(t('folder.sortedByName')))
+          .catch(() => setNote(t('folder.sortFailed')));
+      },
+    },
     {
       label: t('folder.reverse'),
       onPress: () => {

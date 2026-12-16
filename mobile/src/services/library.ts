@@ -158,7 +158,7 @@ export async function loadLibrary(
  */
 export async function fillThumbnails(folderId: string): Promise<boolean> {
   const key = folderId === UNCATEGORISED_ID ? null : folderId;
-  const assets = await listAssets({ folderId: key, limit: 200 });
+  const assets = await listAssets({ folderId: key, limit: EVERYTHING });
   return (await ensureVideoFacts(assets)) > 0;
 }
 
@@ -169,6 +169,18 @@ export async function fillThumbnails(folderId: string): Promise<boolean> {
  * blank term returns nothing rather than everything, so clearing the field
  * empties the results instead of dumping the whole library into them.
  */
+/**
+ * No limit, for reading a whole folder. SQLite takes a negative LIMIT as
+ * "all of them".
+ *
+ * A folder was read at most 200 items deep, a number picked to keep the first
+ * read quick. It never was a rule, and past it a folder silently showed less
+ * than it held -- in the grid and in the list under the player alike. A
+ * folder is a few thousand rows at the very most, which is nothing to read;
+ * the thumbnails, which are the slow part, have their own per-pass limit.
+ */
+const EVERYTHING = -1;
+
 /**
  * Lately imported items for the screen that shows them.
  *
@@ -198,7 +210,7 @@ export async function loadFolderContents(folderId: string): Promise<{
 }> {
   const key = folderId === UNCATEGORISED_ID ? null : folderId;
   const [assets, counts] = await Promise.all([
-    listAssets({ folderId: key, limit: 200 }),
+    listAssets({ folderId: key, limit: EVERYTHING }),
     countByTypeInFolder(key),
   ]);
 
