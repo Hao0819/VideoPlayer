@@ -38,8 +38,8 @@ import androidx.media3.extractor.ts.TsExtractor
  *    the first thing at that byte is the keyframe.
  *
  * Without an index every one of these is a pass-through and playback is what
- * it was. The index is built in the background the first time a file is
- * opened, so that first open still seeks the old way.
+ * it was. The index is built the first time a file is opened; playback waits
+ * for it for up to 20 s, and past that starts without one.
  */
 internal class IndexedTsExtractor(
     private val delegate: Extractor,

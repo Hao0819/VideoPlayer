@@ -67,6 +67,8 @@ object TsIndexer {
   private const val MAGIC = 0x54534958
   private const val VERSION = 1
   private const val MAX_ENTRIES = 1_000_000
+  /** The longest playback is held up for a first scan. */
+  private const val WAIT_MS = 20_000L
   /** One 30 fps frame in 90 kHz ticks: the last frame lasts a while too. */
   private const val FRAME_TICKS = 3000L
   private const val WRAP = 1L shl 33
@@ -79,9 +81,13 @@ object TsIndexer {
   }
 
   /**
-   * The index for this file if one has been built, and otherwise null -- and
-   * a build is started in the background so the next open has one. Scanning
-   * a 4 GB file takes a while, and playback must not wait for it.
+   * The index for this file, building it if there is none yet.
+   *
+   * Called on the player's loading thread, before anything is read, so waiting
+   * here delays the start of playback and nothing else. A 4.4 GB file took 7.8 s
+   * to scan on the test phone, a short one under a second. The wait is capped:
+   * past [WAIT_MS] playback starts without an index (the old way of seeking)
+   * and the scan carries on in the background for the next open.
    */
   fun lookup(path: String): TsIndex? {
     val folder = dir ?: return null
@@ -90,9 +96,8 @@ object TsIndexer {
     load(store, file.length())?.let {
       return it
     }
-    synchronized(running) {
-      if (!running.add(path)) return null
-    }
+    val alreadyRunning = synchronized(running) { !running.add(path) }
+    if (alreadyRunning) return null
     val worker =
         Thread(
             {
@@ -114,10 +119,15 @@ object TsIndexer {
               }
             },
             "ts-index")
-    worker.priority = Thread.MIN_PRIORITY
     worker.isDaemon = true
     worker.start()
-    return null
+    try {
+      worker.join(WAIT_MS)
+    } catch (e: InterruptedException) {
+      Thread.currentThread().interrupt()
+      return null
+    }
+    return load(store, file.length())
   }
 
   /**

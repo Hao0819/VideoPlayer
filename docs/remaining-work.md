@@ -406,8 +406,8 @@ records each video keyframe's time and byte (a video PES start with the
 random-access flag or an SPS/IDR in its first packet). `IndexedTs.kt` wraps
 the stock TsExtractor, hands ExoPlayer a seek map built from that list, and
 passes each seek down with the keyframe's own time. `FastSeek` swaps it in for
-local `.ts` files. The index is built in a background thread on the first open,
-so that first open still seeks the old way, and is saved under `files/tsindex/`.
+local `.ts` files. The index is built on the first open, which waits for it for up to 20 s (a
+4.4 GB file took 7.8 s on the test phone), and is saved under `files/tsindex/`.
 
 Checked on the PC with the real scanner: the 94 s file gives 30 keyframes, the
 same count as the converted mp4's sync samples, every position a video PES
