@@ -24,10 +24,16 @@ import com.brentvatne.exoplayer.RNVExoplayerPlugin
  * everywhere and starts immediately, so the sound arrives and the picture
  * follows later. That is the whole of the lag it was written to remove.
  *
- * CLOSEST_SYNC stops at the nearest keyframe instead. The picture appears
- * immediately, and lands up to half a keyframe interval from where the thumb
- * was let go. Every phone player does it this way: a response that is always
- * immediate beats one that is always exact.
+ * CLOSEST_SYNC stops at the nearest keyframe instead -- but nearest can be one
+ * AFTER the thumb. The trace showed it: a seek to 2215.8 s put up the picture
+ * from 2223.1 s, a keyframe 7.3 s ahead, while the sound started at 2215.8 s.
+ * The picture then sat frozen for 7.3 s until the sound reached it. That is
+ * the "the sound is there but the picture is stuck" fault.
+ *
+ * So the tolerance is one-sided: a keyframe up to 3 s BEFORE the target may be
+ * used, never one after. Sound and picture then start together, at most 3 s
+ * early; when no keyframe is that close, the seek is exact, which costs the
+ * decoding time it always did but never leaves them apart.
  *
  * react-native-video never sets these, which is why the default stood. It
  * does hand out the player, though, so nothing here is patched or forked.
@@ -49,6 +55,9 @@ import com.brentvatne.exoplayer.RNVExoplayerPlugin
 object FastSeek : RNVExoplayerPlugin {
   private const val FILE_NAME = "seektrace.txt"
 
+  /** How far before the thumb a keyframe may be and still be taken: 3 s. */
+  private const val MAX_EARLY_US = 3_000_000L
+
   private var trace: File? = null
 
   /** Where the debug timing is written. Called once, before any player exists. */
@@ -69,7 +78,7 @@ object FastSeek : RNVExoplayerPlugin {
   }
 
   override fun onInstanceCreated(id: String, player: ExoPlayer) {
-    player.setSeekParameters(SeekParameters.CLOSEST_SYNC)
+    player.setSeekParameters(SeekParameters(MAX_EARLY_US, 0L))
 
     if (BuildConfig.DEBUG) {
       note("player created, seekParameters=${player.seekParameters}")
