@@ -221,6 +221,12 @@ const en = {
   'importing.stageVerifying': 'Checking',
   'importing.stageDone': 'Done',
   'importing.stageFailed': 'Failed',
+  'importing.errorMissing':
+    'The file is no longer on this phone, so it cannot be copied. The gallery still lists it, which usually means it is in the cloud: download it in the gallery first, then import it again.',
+  'importing.errorEmpty': 'The copy came out empty, so it was discarded.',
+  'importing.errorSize':
+    'The copy was not the same size as the original, so it was discarded.',
+  'importing.errorNoSpace': 'There is not enough free space on the phone.',
   'importing.cancel': 'Stop importing',
   'importing.stopping': 'Stopping after this file...',
   'importing.stoppingHint':
@@ -479,6 +485,11 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'importing.stageVerifying': '校验中',
   'importing.stageDone': '完成',
   'importing.stageFailed': '失败',
+  'importing.errorMissing':
+    '这个文件已经不在手机上了,所以无法复制。相册里还留着它的记录,通常说明它在云端:请先在相册里把它下载到手机,再重新导入。',
+  'importing.errorEmpty': '复制出来的文件是空的,已丢弃。',
+  'importing.errorSize': '复制出来的文件和原件大小不一致,已丢弃。',
+  'importing.errorNoSpace': '手机的可用空间不够。',
   'importing.cancel': '停止导入',
   'importing.stopping': '当前文件结束后停止…',
   'importing.stoppingHint':

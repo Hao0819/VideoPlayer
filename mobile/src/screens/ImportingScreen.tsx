@@ -48,6 +48,23 @@ function formatBytes(bytes: number): string {
  * step it is on instead. The bar at the top counts finished items, which is a
  * real measure.
  */
+/**
+ * What to tell the person when one file did not come across. The service
+ * records the raw reason (an error message from the file system, or its own
+ * short note); these are the ones that happen in practice. Anything not
+ * recognised is shown as it is, which is ugly but never wrong.
+ */
+function friendlyError(
+  raw: string,
+  t: ReturnType<typeof useI18n>['t'],
+): string {
+  if (/ENOENT|No such file/i.test(raw)) return t('importing.errorMissing');
+  if (/ENOSPC|No space left/i.test(raw)) return t('importing.errorNoSpace');
+  if (raw === 'empty') return t('importing.errorEmpty');
+  if (/^size \d+ != \d+/.test(raw)) return t('importing.errorSize');
+  return raw;
+}
+
 export function ImportingScreen({ route, navigation }: Props) {
   const insets = useSafeAreaInsets();
   const {
@@ -274,7 +291,7 @@ export function ImportingScreen({ route, navigation }: Props) {
             </Text>
             <Text style={styles.rowMeta}>
               {item.stage === 'failed' && item.error
-                ? item.error
+                ? friendlyError(item.error, t)
                 : item.size !== undefined
                   ? formatBytes(item.size)
                   : ''}
