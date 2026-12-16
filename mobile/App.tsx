@@ -88,6 +88,7 @@ function App(props: unknown) {
       StackActions.push('Importing', {
         items: intake.media,
         archives: intake.archives,
+        rejected: intake.rejected,
         targetFolderId: null,
         deleteOriginals: false,
       }),

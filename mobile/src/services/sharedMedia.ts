@@ -5,11 +5,13 @@ import type { MediaItem } from './mediaLibrary';
 const EVENT = 'sharedMediaReceived';
 const URIS_KEY = 'sharedMediaUris';
 const TYPES_KEY = 'sharedMediaTypes';
+const REJECTED_KEY = 'sharedMediaRejected';
 
 /** What the native side sends, in either of the two delivery paths. */
 type SharedMediaPayload = {
   [URIS_KEY]?: unknown;
   [TYPES_KEY]?: unknown;
+  [REJECTED_KEY]?: unknown;
 };
 
 /**
@@ -49,10 +51,19 @@ const ARCHIVE_TYPES = ['application/zip', 'application/x-zip-compressed'];
 export type SharedIntake = {
   media: MediaItem[];
   archives: string[];
+  /**
+   * The type each turned-away item reported. Kept so the user is told a share
+   * was refused, rather than watching nothing happen.
+   */
+  rejected: string[];
 };
 
 export function isEmptyIntake(intake: SharedIntake): boolean {
-  return intake.media.length === 0 && intake.archives.length === 0;
+  return (
+    intake.media.length === 0 &&
+    intake.archives.length === 0 &&
+    intake.rejected.length === 0
+  );
 }
 
 /**
@@ -64,11 +75,17 @@ export function isEmptyIntake(intake: SharedIntake): boolean {
  * picture.
  */
 function parse(payload: SharedMediaPayload | null | undefined): SharedIntake {
-  const empty: SharedIntake = { media: [], archives: [] };
+  const empty: SharedIntake = { media: [], archives: [], rejected: [] };
   if (!payload) return empty;
   const uris = payload[URIS_KEY];
   const types = payload[TYPES_KEY];
-  if (!Array.isArray(uris) || !Array.isArray(types)) return empty;
+  const refused = payload[REJECTED_KEY];
+  const rejected = Array.isArray(refused)
+    ? refused.filter((type): type is string => typeof type === 'string')
+    : [];
+  if (!Array.isArray(uris) || !Array.isArray(types)) {
+    return { ...empty, rejected };
+  }
 
   const media: MediaItem[] = [];
   const archives: string[] = [];
@@ -82,7 +99,7 @@ function parse(payload: SharedMediaPayload | null | undefined): SharedIntake {
       media.push(toMediaItem(uri, type));
     }
   }
-  return { media, archives };
+  return { media, archives, rejected };
 }
 
 /**

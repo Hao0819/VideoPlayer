@@ -158,6 +158,38 @@ The destination chosen in the bar applies to a zip as much as to a gallery
 pick. The zip is left where it is -- not a MediaStore item, so it could not be
 removed anyway.
 
+### Stop did nothing, zip order, and shares that vanish
+Reported together on 2026-12-16, from the release build.
+
+**Stop import.** The button label read `stopRequested.current` while
+rendering. That is a ref, and changing a ref redraws nothing, so the "Stopping
+after this file" text written for exactly this moment could never appear. The
+import itself did stop, but only after the file in flight, and for a large video
+that is a long wait with no sign the button had been pressed. Now there is state
+as well: the button dims and says it is stopping, with a line saying why it is
+not instant. A stop pressed while a zip is still being unpacked is honoured once
+unpacking returns, before anything is copied. The copy of a single file cannot
+be aborted -- `copyFile` has no way to -- so that wait remains.
+
+**Zip order.** Not the app's doing, and not something another unzip tool
+avoids: a zip stores its entries in whatever order the program that wrote it
+added them, and every extractor reads them back in that order. Entries are now
+sorted by name, a character at a time so that 2 comes before 10 and a.jpg
+before a1.jpg, within each archive. `compareNatural` is tested against eight
+cases including digit runs too long for a number. If the order wanted is not
+the name order -- modification time, say -- that is a different sort and needs
+the entry timestamps, which are not read yet.
+
+**Shares from a hidden album.** The cause is not known. A share whose
+provider reported no type, or application/octet-stream, was dropped without a
+word, which looks the same as the share never having arrived, and a gallery's
+hidden albums are served by a provider of their own. The type is now taken from
+the provider, then the intent, then the file's extension, then the intent's
+wildcard; and anything still refused is reported on the importing screen with
+the type it gave. If that screen appears with a type in it, that is the
+answer. If the app is not offered in the share sheet at all, or the
+gallery blocks sharing out of a hidden album, nothing here can change it.
+
 ### Backing out of an import
 Leaving the screen stops the run after the file in flight, and a stopped run
 no longer asks to delete the originals. That request is a system dialog, so
@@ -195,6 +227,20 @@ Anything of this shape needs, before the original is deleted:
 
 `MediaExtractor` reading a transport stream short is the finding to start
 from next time, not the container swap, which was never the hard part.
+
+## Open: the picture lags after a seek on mp4
+
+Dragging or tapping the progress bar puts the sound at the new position at
+once and the picture a moment later. Reported on mp4 files, so it is not the
+transport stream problem. Ruled out: the bar seeks once on release, not
+continuously; `FastSeek` is registered and the library does call
+`onInstanceCreated` right after it builds the player, so
+`SeekParameters.CLOSEST_SYNC` is in effect. Not ruled out: the TextureView
+added for pinch-to-zoom, the hardware decoder's restart after a flush, and
+very sparse keyframes. The installed app is a release build, which is not
+debuggable, so `run-as` cannot read the video files to measure their keyframe
+spacing. The test that separates the first from the rest is the same file with
+`viewType={ViewType.SURFACE}`.
 
 ## Larger
 

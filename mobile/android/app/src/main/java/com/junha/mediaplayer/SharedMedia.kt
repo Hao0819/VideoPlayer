@@ -5,6 +5,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.OpenableColumns
+import android.webkit.MimeTypeMap
 import com.facebook.react.ReactApplication
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.ReactContext
@@ -36,6 +38,15 @@ object SharedMedia {
   private val ARCHIVE_TYPES = setOf("application/zip", "application/x-zip-compressed")
   const val URIS_KEY = "sharedMediaUris"
   const val TYPES_KEY = "sharedMediaTypes"
+  const val REJECTED_KEY = "sharedMediaRejected"
+
+  /** What one share held: what will be imported, and what was turned away. */
+  private class Intake(
+      val uris: List<String>,
+      val types: List<String>,
+      /** The type each refused item reported, or "unknown" when it reported none. */
+      val rejected: List<String>,
+  )
 
   /**
    * The uris in a share intent, with each one's mime type, or null when the
@@ -47,7 +58,7 @@ object SharedMedia {
    * cannot say what any individual file is. The import flow has no other way
    * to tell a photo from a video, or to name the copy it writes.
    */
-  private fun extract(activity: Activity, intent: Intent?): Pair<List<String>, List<String>>? {
+  private fun extract(activity: Activity, intent: Intent?): Intake? {
     if (intent == null) return null
 
     val uris: List<Uri> = when (intent.action) {
@@ -60,17 +71,77 @@ object SharedMedia {
     val resolver = activity.contentResolver
     val accepted = mutableListOf<String>()
     val types = mutableListOf<String>()
+    val rejected = mutableListOf<String>()
     for (uri in uris) {
-      val type = resolver.getType(uri) ?: continue
+      val type = resolveType(activity, intent, uri)
       val wanted =
-          type.startsWith("image/") || type.startsWith("video/") || type in ARCHIVE_TYPES
-      if (!wanted) continue
+          type != null &&
+              (type.startsWith("image/") || type.startsWith("video/") || type in ARCHIVE_TYPES)
+      if (!wanted) {
+        // Kept rather than dropped without a word. A share that is turned
+        // away entirely used to do nothing at all, which looks identical to
+        // the share never having arrived and gives no way to tell the two
+        // apart. The type that was refused is what is needed to fix it.
+        rejected.add(type ?: "unknown")
+        continue
+      }
       accepted.add(uri.toString())
-      types.add(type)
+      types.add(type!!)
     }
 
-    return if (accepted.isEmpty()) null else Pair(accepted, types)
+    return Intake(accepted, types, rejected)
   }
+
+  /**
+   * What kind of file a shared uri is, as well as it can be told.
+   *
+   * The provider's own answer comes first and is used when it is specific.
+   * Some providers say nothing, or say application/octet-stream, which is a
+   * way of saying they do not know: a gallery's private or hidden albums are
+   * served by a provider of its own, and what it reports for them cannot be
+   * assumed to match what it reports for ordinary photos. Rather than turn
+   * those away, the intent's type is tried, then the file's extension, and
+   * last of all a wildcard such as image-slash-star, which still says whether
+   * it is a picture or a video even though it cannot say which format.
+   */
+  private fun resolveType(activity: Activity, intent: Intent, uri: Uri): String? {
+    val resolver = activity.contentResolver
+
+    val declared = try { resolver.getType(uri) } catch (e: Exception) { null }
+    if (isSpecific(declared)) return declared
+
+    val shared = intent.type
+    if (isSpecific(shared)) return shared
+
+    val name = displayName(activity, uri)
+    val extension = name?.substringAfterLast('.', "")?.lowercase().orEmpty()
+    if (extension.isNotEmpty()) {
+      val guessed = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
+      if (isSpecific(guessed)) return guessed
+    }
+
+    // A wildcard from the intent is better than nothing: it is the sender's
+    // own statement that this is a picture or a video.
+    if (shared != null && (shared.startsWith("image/") || shared.startsWith("video/"))) {
+      return shared
+    }
+    return declared ?: shared
+  }
+
+  /** A type that actually names a format, not a shrug. */
+  private fun isSpecific(type: String?): Boolean =
+      type != null && type != "application/octet-stream" && !type.endsWith("/*")
+
+  private fun displayName(activity: Activity, uri: Uri): String? =
+      try {
+        activity.contentResolver
+            .query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { cursor ->
+              if (cursor.moveToFirst()) cursor.getString(0) else null
+            } ?: uri.lastPathSegment
+      } catch (e: Exception) {
+        uri.lastPathSegment
+      }
 
   @Suppress("DEPRECATION")
   private fun parcelable(intent: Intent): Uri? =
@@ -90,10 +161,11 @@ object SharedMedia {
 
   /** Initial props for a cold start, or null when nothing was shared. */
   fun launchOptions(activity: Activity, intent: Intent?): Bundle? {
-    val (uris, types) = extract(activity, intent) ?: return null
+    val intake = extract(activity, intent) ?: return null
     return Bundle().apply {
-      putStringArrayList(URIS_KEY, ArrayList(uris))
-      putStringArrayList(TYPES_KEY, ArrayList(types))
+      putStringArrayList(URIS_KEY, ArrayList(intake.uris))
+      putStringArrayList(TYPES_KEY, ArrayList(intake.types))
+      putStringArrayList(REJECTED_KEY, ArrayList(intake.rejected))
     }
   }
 
@@ -105,18 +177,21 @@ object SharedMedia {
    * would ever see it.
    */
   fun emit(activity: Activity, intent: Intent?) {
-    val (uris, types) = extract(activity, intent) ?: return
+    val intake = extract(activity, intent) ?: return
     val context: ReactContext =
       (activity.application as? ReactApplication)?.reactHost?.currentReactContext ?: return
 
     val uriArray = Arguments.createArray()
-    uris.forEach { uriArray.pushString(it) }
+    intake.uris.forEach { uriArray.pushString(it) }
     val typeArray = Arguments.createArray()
-    types.forEach { typeArray.pushString(it) }
+    intake.types.forEach { typeArray.pushString(it) }
+    val rejectedArray = Arguments.createArray()
+    intake.rejected.forEach { rejectedArray.pushString(it) }
 
     val payload = Arguments.createMap().apply {
       putArray(URIS_KEY, uriArray)
       putArray(TYPES_KEY, typeArray)
+      putArray(REJECTED_KEY, rejectedArray)
     }
 
     // ReactContext.emitDeviceEvent is the supported way in; it resolves

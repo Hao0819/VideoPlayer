@@ -50,15 +50,37 @@ function formatBytes(bytes: number): string {
  */
 export function ImportingScreen({ route, navigation }: Props) {
   const insets = useSafeAreaInsets();
-  const { items: shared, archives, targetFolderId, deleteOriginals } =
-    route.params;
+  const {
+    items: shared,
+    archives,
+    rejected,
+    targetFolderId,
+    deleteOriginals,
+  } = route.params;
   const { t } = useI18n();
+
+  // Said when part or all of a share was not something this can import. Built
+  // once from the route, since what was refused does not change.
+  const refusedNote =
+    rejected !== undefined && rejected.length > 0
+      ? t('importing.shareRejected', {
+          count: String(rejected.length),
+          types: [...new Set(rejected)].join(', '),
+        })
+      : null;
 
   // What is being imported. Shared archives add to this once they have been
   // unpacked, which is why it is state rather than the param straight through.
   const [items, setItems] = useState<MediaItem[]>(shared);
   const [unpacking, setUnpacking] = useState((archives?.length ?? 0) > 0);
-  const [archiveNote, setArchiveNote] = useState<string | null>(null);
+  const [archiveNote, setArchiveNote] = useState<string | null>(refusedNote);
+
+  // Whether stop has been pressed. State, not only the ref below: the ref is
+  // what the import reads between files, but changing a ref redraws nothing,
+  // so a button that read it showed no sign it had been pressed until the
+  // file in flight finished -- which for a large video is a long wait that
+  // looked exactly like a button that did nothing.
+  const [stopping, setStopping] = useState(false);
 
   const [report, setReport] = useState<ImportReport>({
     items: shared.map(item => ({
@@ -83,6 +105,20 @@ export function ImportingScreen({ route, navigation }: Props) {
       let all = shared;
       let unpackedDir: string | null = null;
 
+      // A share where nothing was usable. There is nothing to run, and
+      // reporting an empty import as though it had been attempted would hide
+      // that the files were turned away.
+      if (shared.length === 0 && (archives?.length ?? 0) === 0) {
+        setUnpacking(false);
+        setOutcome({
+          imported: 0,
+          failed: 0,
+          cancelled: false,
+          originalsDeleted: false,
+        });
+        return;
+      }
+
       if (archives !== undefined && archives.length > 0) {
         const unpacked = await unpackArchives(archives);
         unpackedDir = unpacked.dir;
@@ -90,6 +126,20 @@ export function ImportingScreen({ route, navigation }: Props) {
 
         if (!mounted) {
           await discardUnpacked(unpackedDir);
+          return;
+        }
+
+        // Unpacking cannot be interrupted, so a stop pressed during it is
+        // honoured here, before anything is copied.
+        if (stopRequested.current) {
+          await discardUnpacked(unpackedDir);
+          setUnpacking(false);
+          setOutcome({
+            imported: 0,
+            failed: 0,
+            cancelled: true,
+            originalsDeleted: false,
+          });
           return;
         }
 
@@ -109,7 +159,7 @@ export function ImportingScreen({ route, navigation }: Props) {
         // An archive that gave nothing is reported as that, not as an empty
         // import. Everything failing is the shape an encrypted one takes,
         // which java.util.zip cannot read and will not say so itself.
-        setArchiveNote(
+        const zipNote =
           unpacked.items.length === 0
             ? t(
                 unpacked.failed > 0
@@ -121,7 +171,10 @@ export function ImportingScreen({ route, navigation }: Props) {
                   skipped: String(unpacked.skipped),
                   failed: String(unpacked.failed),
                 })
-              : null,
+              : null;
+        setArchiveNote(
+          [refusedNote, zipNote].filter(note => note !== null).join('\n') ||
+            null,
         );
 
         if (all.length === 0) {
@@ -189,7 +242,9 @@ export function ImportingScreen({ route, navigation }: Props) {
   const progress = items.length > 0 ? done / items.length : 0;
 
   const onCancel = useCallback(() => {
+    if (stopRequested.current) return;
     stopRequested.current = true;
+    setStopping(true);
   }, []);
 
   const renderRow = useCallback(
@@ -314,14 +369,24 @@ export function ImportingScreen({ route, navigation }: Props) {
         ) : null}
       </View>
 
+      {stopping && !outcome ? (
+        <Text style={styles.stoppingHint}>{t('importing.stoppingHint')}</Text>
+      ) : null}
+
       <Pressable
         onPress={outcome ? navigation.goBack : onCancel}
-        style={[styles.button, outcome ? styles.buttonDone : styles.buttonCancel]}
-        accessibilityRole="button">
+        disabled={stopping && !outcome}
+        style={[
+          styles.button,
+          outcome ? styles.buttonDone : styles.buttonCancel,
+          stopping && !outcome && styles.buttonStopping,
+        ]}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: stopping && !outcome }}>
         <Text style={outcome ? styles.buttonDoneLabel : styles.buttonCancelLabel}>
           {outcome
             ? t('common.done')
-            : stopRequested.current
+            : stopping
               ? t('importing.stopping')
               : t('importing.cancel')}
         </Text>
@@ -484,6 +549,15 @@ const styles = StyleSheet.create({
   buttonCancel: {
     borderWidth: 1,
     borderColor: colors.border,
+  },
+  buttonStopping: {
+    opacity: 0.5,
+  },
+  stoppingHint: {
+    marginBottom: spacing.sm,
+    textAlign: 'center',
+    color: colors.textSecondary,
+    fontSize: fontSize.meta,
   },
   buttonCancelLabel: {
     color: colors.textPrimary,

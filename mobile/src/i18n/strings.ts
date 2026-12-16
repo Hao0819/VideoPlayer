@@ -196,6 +196,10 @@ const en = {
   'importing.stageFailed': 'Failed',
   'importing.cancel': 'Stop importing',
   'importing.stopping': 'Stopping after this file...',
+  'importing.stoppingHint':
+    'Finishing the file in progress. A large video can take a little while to copy.',
+  'importing.shareRejected':
+    '{count} shared item(s) could not be recognised as a picture, a video or a zip (type: {types}), so they were skipped.',
   'importing.deleteNotice':
     'Once every copy is checked, Android shows its own confirmation before any original is removed. Nothing is deleted without it.',
   'importing.resultDeleted':
@@ -427,6 +431,10 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'importing.stageFailed': '失败',
   'importing.cancel': '停止导入',
   'importing.stopping': '当前文件结束后停止…',
+  'importing.stoppingHint':
+    '正在完成当前文件。较大的视频需要一点时间才能复制完。',
+  'importing.shareRejected':
+    '分享来的 {count} 个项目无法识别为图片、视频或 zip(类型:{types}),已跳过。',
   'importing.deleteNotice':
     '每一份复制都校验通过后,系统会弹出它自己的确认框,才会删除原件。没有这一步,什么都不会被删。',
   'importing.resultDeleted': '成功 {imported} 项,失败 {failed} 项。相册原件已删除。',

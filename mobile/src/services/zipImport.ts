@@ -1,4 +1,5 @@
 import { DocumentDirectoryPath } from '@dr.pogodin/react-native-fs';
+import { compareNatural } from './naturalOrder';
 import { NativeModules } from 'react-native';
 import type { MediaItem } from './mediaLibrary';
 
@@ -83,7 +84,18 @@ export async function unpackArchives(
       const result = await native.extract(uri, dir);
       skipped += result.skipped;
       failed += result.failed;
-      for (const file of result.files) {
+
+      // Sorted by name, not left in the order the archive stores them. That
+      // order is whatever the tool that wrote the zip happened to produce --
+      // often the order a disk listed its files in -- and says nothing about
+      // the order the author meant, which is in the names. Another program
+      // unpacking the same zip shows the same jumble for the same reason: it
+      // is in the file. Entries are sorted within one archive only, so two
+      // zips shared together stay in the order they were given.
+      const ordered = [...result.files].sort((a, b) =>
+        compareNatural(a.name, b.name),
+      );
+      for (const file of ordered) {
         items.push({
           uri: `file://${file.path}`,
           type: file.mimeType.startsWith('video/') ? 'video' : 'photo',

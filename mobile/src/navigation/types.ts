@@ -62,6 +62,11 @@ export type RootStackParamList = {
      * ordinary import and knows nothing about archives.
      */
     archives?: string[];
+    /**
+     * Types of shared items that were turned away, so the screen can say so.
+     * Not imported, only reported.
+     */
+    rejected?: string[];
     targetFolderId: string | null;
     deleteOriginals: boolean;
   };
