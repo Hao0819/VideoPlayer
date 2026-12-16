@@ -396,3 +396,33 @@ the phone's own player; that separates the file from this app.
 Untested: whether Transformer reads a whole damaged stream (22242 has about
 1.9 MB of garbage at its end), HEVC (an empty hvcC is reported and the
 conversion discarded, not patched), and how long a 4.7 GB file takes.
+
+## Seeking a transport stream from a keyframe index (written 2026-12-17, not yet seen working)
+
+A TS has no table of contents, so ExoPlayer lands on an estimated byte and the
+picture can only start at the next keyframe, 2.5 to 7.6 s after the target
+while the sound starts at the target. `TsIndex.kt` reads a whole file once and
+records each video keyframe's time and byte (a video PES start with the
+random-access flag or an SPS/IDR in its first packet). `IndexedTs.kt` wraps
+the stock TsExtractor, hands ExoPlayer a seek map built from that list, and
+passes each seek down with the keyframe's own time. `FastSeek` swaps it in for
+local `.ts` files. The index is built in a background thread on the first open,
+so that first open still seeks the old way, and is saved under `files/tsindex/`.
+
+Checked on the PC with the real scanner: the 94 s file gives 30 keyframes, the
+same count as the converted mp4's sync samples, every position a video PES
+start, times equal to the mp4's except a constant 80 ms the mp4's own timeline
+has. The first 500 MB of the 2 h file gives keyframes 8.4 s apart, matching what
+the trace showed. **Not checked:** that ExoPlayer reads correctly from those
+bytes. That is the part with the most doubt, in two places: hiding the input
+length is meant to stop the TsExtractor building its own binary-search seeker,
+and if it does not, the seeker will override the byte this asks for; and the
+timestamps after a seek come from the time passed to `seek`. The trace
+(`files/seektrace.txt`) shows both: "indexed seek: target -> keyframe" lines,
+and the first frames' times after each seek, which should now be at or just
+after the target rather than seconds past it. If a TS stops playing, set
+`USE_TS_INDEX` to false in `FastSeek.kt`.
+
+A damaged stream (22242, about 1.9 MB of garbage at the end and stray bytes
+inside) is scanned by resynchronising on three 0x47 in a row; whether that
+file ends up seekable is untested.

@@ -3,6 +3,10 @@ package com.junha.mediaplayer
 import android.content.Context
 import android.os.SystemClock
 import androidx.media3.common.Format
+import androidx.media3.datasource.DataSource
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import com.brentvatne.common.api.Source
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import java.io.File
 import java.text.SimpleDateFormat
@@ -55,10 +59,32 @@ object FastSeek : RNVExoplayerPlugin {
   /** Where the debug timing is written. Called once, before any player exists. */
   fun attach(context: Context) {
     trace = File(context.filesDir, FILE_NAME)
+    TsIndexer.attach(context)
+  }
+
+  /** Off switch for the keyframe index, should it ever have to go. */
+  private const val USE_TS_INDEX = true
+
+  /**
+   * A local transport stream is read through [IndexedTsExtractors], which
+   * seeks from a list of its keyframes once it has one. Everything else keeps
+   * react-native-video's own source.
+   */
+  override fun overrideMediaSourceFactory(
+      source: Source,
+      mediaSourceFactory: MediaSource.Factory,
+      mediaDataSourceFactory: DataSource.Factory,
+  ): MediaSource.Factory? {
+    if (!USE_TS_INDEX) return null
+    val uri = source.uri ?: return null
+    if (uri.scheme != null && uri.scheme != "file") return null
+    val path = uri.path ?: return null
+    if (!path.endsWith(".ts", ignoreCase = true)) return null
+    return ProgressiveMediaSource.Factory(mediaDataSourceFactory, IndexedTsExtractors(path))
   }
 
   @Synchronized
-  private fun note(line: String) {
+  internal fun note(line: String) {
     val file = trace ?: return
     try {
       val stamp = SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(Date())
