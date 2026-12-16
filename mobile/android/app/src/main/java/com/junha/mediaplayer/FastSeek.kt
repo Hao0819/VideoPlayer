@@ -24,16 +24,17 @@ import com.brentvatne.exoplayer.RNVExoplayerPlugin
  * everywhere and starts immediately, so the sound arrives and the picture
  * follows later. That is the whole of the lag it was written to remove.
  *
- * CLOSEST_SYNC stops at the nearest keyframe instead -- but nearest can be one
- * AFTER the thumb. The trace showed it: a seek to 2215.8 s put up the picture
- * from 2223.1 s, a keyframe 7.3 s ahead, while the sound started at 2215.8 s.
- * The picture then sat frozen for 7.3 s until the sound reached it. That is
- * the "the sound is there but the picture is stuck" fault.
+ * The tolerance is one-sided: a keyframe up to 3 s BEFORE the target may be
+ * used, never one after, so for a file with a seek index sound and picture
+ * start together.
  *
- * So the tolerance is one-sided: a keyframe up to 3 s BEFORE the target may be
- * used, never one after. Sound and picture then start together, at most 3 s
- * early; when no keyframe is that close, the seek is exact, which costs the
- * decoding time it always did but never leaves them apart.
+ * That does NOT cover MPEG-TS, and the trace proved it. A TS seek lands on a
+ * byte position near the target, and the picture can only start at the first
+ * keyframe after that byte. Seeks to 2039.7 s, 2861.5 s and 3118.3 s put up
+ * pictures from 2047.0 s, 2869.1 s and 3120.8 s -- 2.5 to 7.6 s ahead --
+ * whatever the seek parameters were, because the extractor offers no earlier
+ * keyframe to choose. The sound starts at the target, so the picture sits
+ * frozen until the sound reaches it.
  *
  * react-native-video never sets these, which is why the default stood. It
  * does hand out the player, though, so nothing here is patched or forked.
