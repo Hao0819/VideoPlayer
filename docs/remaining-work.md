@@ -351,34 +351,48 @@ reused.
 whatever formats they have. A zip of AV1 clips still will not play on this
 phone.
 
-## Converting a transport stream to mp4: tried twice, given up
+## Converting a transport stream to mp4 (restored 2026-12-17, not yet seen working)
 
-Second attempt, written 2026-12-17 and removed the same day. It is in git
-history (a884ab8 to a8fa670) if it is ever wanted again.
+Player menu -> "Convert to mp4", offered only when the file's bytes are an MPEG
+transport stream. `RemuxModule.kt` uses Media3's Transformer, which copies the
+audio and video across without re-encoding, and `Mp4Config.kt` then repairs
+what the writer got wrong. The mp4 is a new file and a new row beside the
+original; the original is never touched. The result must be at least 75 % of
+the original's size and report a length, or it is removed and nothing is added.
 
-It used Media3's Transformer. The first converted file, a small 720p H.264
-stream, played as green, broken pictures although it was the right size and
-length. Two real defects were found and repaired in the moov box: an avcC with
-no SPS or PPS, and sample durations of 9 ticks where 3600 belonged. The repair
-was verified on a copy of the broken file (display times and total length
-identical, every box agreeing with its children). The second file, a 2-hour
-1080p H.264 stream, was converted with those repairs in place and still played
-green from the first frame and after seeking to the middle, on the Honor 90
-Lite's MediaTek decoder.
+**Why it failed twice, and the cause that was found on the third look.** Two
+converted files played as green, broken pictures, in this app and in the
+phone's own player. Three defects were found in the writer's output:
 
-What was checked on that file and found correct: the avcC (SPS and PPS
-present, level 4.0), every sample's NAL framing for the first 2088 samples,
-sync-sample marks matching the IDR frames, sample sizes (no cap, largest
-365 KB), timing, and the first frame's SPS and IDR bytes, which are identical
-to the ones in the source transport stream. The same decoder plays other mp4
-files from this library without trouble. Nothing found explains the green; the
-phone's decoder was never observed directly, so the cause is still unknown.
+1. An avcC with no SPS or PPS and a wrong level, because a transport stream
+   keeps those inside the video.
+2. Decode times that were nonsense (1710 of 2343 frames 9 ticks apart, 505
+   four frames apart), so a player judged every frame late and dropped them.
+3. **A PPS one byte short.** The source has `68 eb 8f 2c`, the mp4 has
+   `68 eb 8f`; the other file lost its last byte, `2c`, the same way. A PPS
+   followed by a three-byte start code (00 00 01) loses its final byte, which
+   carries the last settings and the stop bit, and the decoder then reads the
+   picture parameters wrongly. This is what made the 2-hour file green even
+   with defects 1 and 2 out of the way. It was in the data the whole time: the
+   first-frame comparison printed "PPS 4 bytes in the TS, 3 in the MP4" and it
+   was put down to a parsing quirk. The rule (three-byte start codes lose a
+   byte) is inferred from two files, not read from the muxer's source.
 
-Not tried: playing the converted file in a different player (export it to the
-gallery and open it there), which would say whether the file or this player is
-at fault. If this is picked up again, start there.
+All three are repaired after the conversion. The PPS is read back whole from
+the source stream and written into avcC; each keyframe's own damaged copy is
+overwritten in place with a filler NAL of the same length, so nothing in the
+file moves.
 
-What it was for: seeking in a transport stream shows the picture from the
-next keyframe after the target while the sound starts at the target, and a
-damaged stream has no length at all. Neither can be fixed inside the player;
-only a different container fixes them.
+Verified on the small file with the real Kotlin code: avcC holds the whole PPS
+(`68ebecb22c`), all 30 damaged in-band copies are filler, every sample still
+frames exactly, and the only bytes changed in mdat are those 30 four-byte NAL
+bodies. A second run changes nothing. Not verified: that the phone now draws
+the picture, because the decoder was never observed directly. The big file,
+which is the one that matters, has not been converted with this build.
+
+If it is still green: export the converted file to the gallery and open it in
+the phone's own player; that separates the file from this app.
+
+Untested: whether Transformer reads a whole damaged stream (22242 has about
+1.9 MB of garbage at its end), HEVC (an empty hvcC is reported and the
+conversion discarded, not patched), and how long a 4.7 GB file takes.

@@ -5,6 +5,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { isTransportStream } from '../services/convertToMp4';
 import {
   BackHandler,
   FlatList,
@@ -164,6 +165,8 @@ export function PlayerScreen({ route, navigation }: Props) {
   const [speedOpen, setSpeedOpen] = useState(false);
   const [speedAnchor, setSpeedAnchor] = useState<Anchor | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  /** Whether this file is a transport stream, which is what can be converted. */
+  const [isTs, setIsTs] = useState(false);
 
   // PanResponder is built once and keeps the closure it was built with, so
   // everything the gesture reads lives in a ref that follows the state.
@@ -210,6 +213,16 @@ export function PlayerScreen({ route, navigation }: Props) {
     },
   });
 
+  if (isTs && assetId) {
+    menuActions.push({
+      label: t('player.convert'),
+      onPress: () => {
+        setMenuOpen(false);
+        navigation.navigate('ConvertToMp4', { assetId, title: title ?? '' });
+      },
+    });
+  }
+
   if (assetId && folderId) {
     menuActions.push({
       label: t('player.moveTo'),
@@ -232,6 +245,20 @@ export function PlayerScreen({ route, navigation }: Props) {
       live = false;
     };
   }, []);
+
+  // Only a transport stream is offered the conversion. Read from the bytes,
+  // not the name: one of them is called .mp4.
+  useEffect(() => {
+    setIsTs(false);
+    if (assetId === undefined) return;
+    let live = true;
+    isTransportStream(uri.replace(/^file:\/\//, '')).then(yes => {
+      if (live) setIsTs(yes);
+    });
+    return () => {
+      live = false;
+    };
+  }, [assetId, uri]);
 
   // What else is in this folder, so the space under the video is not empty.
   useEffect(() => {

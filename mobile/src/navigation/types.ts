@@ -71,6 +71,9 @@ export type RootStackParamList = {
     deleteOriginals: boolean;
   };
 
+  /** Writes an mp4 copy of a transport-stream video, beside the original. */
+  ConvertToMp4: { assetId: string; title: string };
+
   /** Lately imported, reached from Settings rather than shown on the library */
   Recent: undefined;
 
