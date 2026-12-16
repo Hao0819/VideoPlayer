@@ -16,32 +16,26 @@ import androidx.media3.exoplayer.video.VideoFrameMetadataListener
 import com.brentvatne.exoplayer.RNVExoplayerPlugin
 
 /**
- * Makes dragging the progress bar answer at once.
+ * Keeps seeking EXACT, and times it in a debug build.
  *
- * ExoPlayer seeks exactly by default -- SeekParameters.DEFAULT is EXACT -- so
- * it finds the keyframe before the requested position and decodes forward,
- * frame by frame, until it reaches it. Audio has a sync point almost
- * everywhere and starts immediately, so the sound arrives and the picture
- * follows later. That is the whole of the lag it was written to remove.
+ * This once set a tolerance of up to 3 s before the target, to make the
+ * picture arrive sooner. On an mp4 that was wrong: keyframes sit about 3 s
+ * apart, so every drag landed 0.5 to 3 s before the thumb (a seek to 75.2 s
+ * resumed at 72.2 s, one to 69.5 s at 68.1 s) and the bar jumped backwards.
+ * Exact seeking decodes forward from the keyframe to the target, which took
+ * 70 to 150 ms on this phone, and lands where the thumb was put.
  *
- * The tolerance is one-sided: a keyframe up to 3 s BEFORE the target may be
- * used, never one after, so for a file with a seek index sound and picture
- * start together.
- *
- * That does NOT cover MPEG-TS, and the trace proved it. A TS seek lands on a
- * byte position near the target, and the picture can only start at the first
- * keyframe after that byte. Seeks to 2039.7 s, 2861.5 s and 3118.3 s put up
- * pictures from 2047.0 s, 2869.1 s and 3120.8 s -- 2.5 to 7.6 s ahead --
- * whatever the seek parameters were, because the extractor offers no earlier
- * keyframe to choose. The sound starts at the target, so the picture sits
- * frozen until the sound reaches it.
+ * MPEG-TS is not helped or hurt by either setting, and the trace proved it. A
+ * TS seek lands on a byte position near the target, and the picture can only
+ * start at the first keyframe after that byte. Seeks to 2039.7 s, 2861.5 s and
+ * 3118.3 s put up pictures from 2047.0 s, 2869.1 s and 3120.8 s -- 2.5 to
+ * 7.6 s ahead -- whatever the seek parameters were, because the extractor
+ * offers no earlier keyframe to choose. The sound starts at the target, so the
+ * picture sits frozen until the sound reaches it. The format carries no
+ * index, so no seek mode avoids that; converting to mp4 does.
  *
  * react-native-video never sets these, which is why the default stood. It
  * does hand out the player, though, so nothing here is patched or forked.
- *
- * MPEG-TS files stay slow regardless. The format carries no index, so the
- * position has to be estimated from the bitrate and the stream scanned for a
- * sync point, and no seek mode avoids that.
  *
  * In a debug build the player is also timed: which decoder it opened, and how
  * long each seek took to reach a ready state and to put a first frame on
@@ -55,9 +49,6 @@ import com.brentvatne.exoplayer.RNVExoplayerPlugin
  */
 object FastSeek : RNVExoplayerPlugin {
   private const val FILE_NAME = "seektrace.txt"
-
-  /** How far before the thumb a keyframe may be and still be taken: 3 s. */
-  private const val MAX_EARLY_US = 3_000_000L
 
   private var trace: File? = null
 
@@ -79,7 +70,7 @@ object FastSeek : RNVExoplayerPlugin {
   }
 
   override fun onInstanceCreated(id: String, player: ExoPlayer) {
-    player.setSeekParameters(SeekParameters(MAX_EARLY_US, 0L))
+    player.setSeekParameters(SeekParameters.EXACT)
 
     if (BuildConfig.DEBUG) {
       note("player created, seekParameters=${player.seekParameters}")
