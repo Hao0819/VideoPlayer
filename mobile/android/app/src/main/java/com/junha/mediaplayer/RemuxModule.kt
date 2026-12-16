@@ -109,11 +109,33 @@ class RemuxModule(private val reactContext: ReactApplicationContext) :
                           composition: Composition,
                           exportResult: ExportResult,
                       ) {
-                        finish {
-                          val result = Arguments.createMap()
-                          result.putDouble("bytes", File(outputPath).length().toDouble())
-                          promise.resolve(result)
-                        }
+                        // Off the main thread: the file can be gigabytes and the
+                        // repair reads and rewrites its tail.
+                        Thread {
+                              val outcome =
+                                  try {
+                                    Mp4Config.repair(outputPath)
+                                  } catch (e: Exception) {
+                                    Mp4Config.Result.UNFIXABLE
+                                  }
+                              main.post {
+                                finish {
+                                  if (outcome == Mp4Config.Result.UNFIXABLE) {
+                                    promise.reject(
+                                        ERR_NO_CONFIG,
+                                        "The mp4 has no decoder configuration and none could be added",
+                                    )
+                                  } else {
+                                    val result = Arguments.createMap()
+                                    result.putDouble("bytes", File(outputPath).length().toDouble())
+                                    result.putBoolean(
+                                        "repaired", outcome == Mp4Config.Result.REPAIRED)
+                                    promise.resolve(result)
+                                  }
+                                }
+                              }
+                            }
+                            .start()
                       }
 
                       override fun onError(
@@ -161,6 +183,7 @@ class RemuxModule(private val reactContext: ReactApplicationContext) :
     const val NAME = "Remux"
     private const val ERR_BUSY = "busy"
     private const val ERR_FAILED = "failed"
+    const val ERR_NO_CONFIG = "no_config"
     private const val PACKET = 188
     private const val SYNC_RUN = 4
     private const val SYNC: Byte = 0x47

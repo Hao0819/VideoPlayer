@@ -56,7 +56,7 @@ const SPACE_MARGIN = 1.1;
 export type ConvertOutcome =
   | { status: 'done'; asset: Asset }
   | { status: 'cancelled' }
-  | { status: 'failed'; reason: 'space' | 'unavailable' | 'too-small' | 'no-length' | 'error'; detail?: string };
+  | { status: 'failed'; reason: 'space' | 'unavailable' | 'too-small' | 'no-length' | 'no-config' | 'error'; detail?: string };
 
 let cancelRequested = false;
 
@@ -179,6 +179,9 @@ export async function convertToMp4(
     clearInterval(timer);
     await discard();
     if (cancelRequested) return { status: 'cancelled' };
+    if ((error as { code?: string } | null)?.code === 'no_config') {
+      return { status: 'failed', reason: 'no-config' };
+    }
     return {
       status: 'failed',
       reason: 'error',

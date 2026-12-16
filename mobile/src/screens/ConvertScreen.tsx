@@ -66,6 +66,7 @@ export function ConvertScreen({ route, navigation }: Props) {
       unavailable: 'convert.failedUnavailable',
       'too-small': 'convert.failedTooSmall',
       'no-length': 'convert.failedNoLength',
+      'no-config': 'convert.failedNoConfig',
       error: 'convert.failedError',
     }[outcome.reason] as Parameters<typeof t>[0];
     message = t(key) + (outcome.detail ? `\n${outcome.detail}` : '');

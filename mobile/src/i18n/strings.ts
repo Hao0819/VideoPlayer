@@ -162,6 +162,8 @@ const en = {
     'The result came out far smaller than the original, so it was discarded. The original is untouched.',
   'convert.failedNoLength':
     'The result could not report how long it is, so it was discarded. The original is untouched.',
+  'convert.failedNoConfig':
+    'The result had no decoder settings and would have played as a green, broken picture, so it was discarded. The original is untouched.',
   'convert.failedError':
     'The conversion failed and the unfinished file was removed. The original is untouched.',
   'player.coverSet': 'Folder cover updated',
@@ -425,6 +427,8 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'convert.failedTooSmall':
     '转出来的文件比原文件小太多,已丢弃。原文件没动。',
   'convert.failedNoLength': '转出来的文件读不出时长,已丢弃。原文件没动。',
+  'convert.failedNoConfig':
+    '转出来的文件缺少解码设置,播放会是绿色花屏,所以已丢弃。原文件没动。',
   'convert.failedError': '转换失败,没完成的文件已删除。原文件没动。',
   'player.coverSet': '封面已更新',
   'player.coverFailed': '设置封面失败',
