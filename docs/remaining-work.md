@@ -369,6 +369,27 @@ after about ten seconds and deleted the originals. What is different:
   run wrote is removed and no row is added.
 - Free space of about 1.1x the file is required before starting.
 
+What the first two attempts produced, and why the result is now checked and
+patched rather than trusted: Media3's mp4 writer, handed a transport stream,
+wrote a file whose every byte of video was present and whose length was right,
+but which played as green, broken pictures. Two separate defects, both in the
+moov box, both now repaired by `Mp4Config.kt` after the conversion:
+
+1. An avcC with no SPS and no PPS, and a level that was not the stream's. A
+   transport stream keeps those inside the video, so the writer had nothing to
+   copy. Hardware decoders are configured from that box.
+2. Sample durations that were nonsense: of 2343 frames, 1710 claimed to be a
+   tenth of a millisecond apart and 505 four frames apart, although the display
+   times were an even 3600 ticks and the total length was right. A player paces
+   itself by those, so every frame was late; the trace showed 90 to 99 dropped
+   every few seconds, which is all of them, and a player that skips input
+   buffers that late feeds the decoder frames whose references it has thrown
+   away -- which is what green blocks are.
+
+Both repairs were tried on a copy of the broken file first, and the second
+keeps every display time and the track's length to the tick. HEVC is not
+patched: an empty hvcC is reported and the conversion discarded.
+
 Untested: whether Transformer reads a whole damaged stream (the library's
 22242 has about 1.9 MB of garbage at the end), how long a 4.7 GB file takes,
 and whether the app stays alive that long. First try the 11 MB file.
