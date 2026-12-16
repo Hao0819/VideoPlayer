@@ -1,6 +1,8 @@
 package com.junha.mediaplayer
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import androidx.media3.common.Format
 import androidx.media3.datasource.DataSource
@@ -28,6 +30,10 @@ import com.brentvatne.exoplayer.RNVExoplayerPlugin
  * resumed at 72.2 s, one to 69.5 s at 68.1 s) and the bar jumped backwards.
  * Exact seeking decodes forward from the keyframe to the target, which took
  * 70 to 150 ms on this phone, and lands where the thumb was put.
+ *
+ * The one exception is while the progress bar is held: SeekModeModule switches
+ * to the nearest keyframe for the drag so the picture follows the finger, and
+ * back to exact for the seek made on letting go.
  *
  * MPEG-TS is not helped or hurt by either setting, and the trace proved it. A
  * TS seek lands on a byte position near the target, and the picture can only
@@ -95,8 +101,29 @@ object FastSeek : RNVExoplayerPlugin {
     }
   }
 
+  /** The players that exist, so a drag on the bar can change how they seek. */
+  private val players = LinkedHashSet<ExoPlayer>()
+  private val handler = Handler(Looper.getMainLooper())
+
+  /** Run on the thread the players belong to, which is the main thread. */
+  fun runOnPlayerThread(block: () -> Unit) {
+    if (Looper.myLooper() == Looper.getMainLooper()) block() else handler.post(block)
+  }
+
+  /**
+   * While the bar is being dragged, seek to the nearest keyframe: the picture
+   * follows the finger at once, a few seconds off the thumb on a file with a
+   * sparse keyframe. Letting go goes back to exact, which is where the final
+   * seek lands. Call on the player thread.
+   */
+  fun setScrubbing(scrubbing: Boolean) {
+    val mode = if (scrubbing) SeekParameters.CLOSEST_SYNC else SeekParameters.EXACT
+    synchronized(players) { players.forEach { it.setSeekParameters(mode) } }
+  }
+
   override fun onInstanceCreated(id: String, player: ExoPlayer) {
     player.setSeekParameters(SeekParameters.EXACT)
+    synchronized(players) { players.add(player) }
 
     if (BuildConfig.DEBUG) {
       note("player created, seekParameters=${player.seekParameters}")
@@ -108,7 +135,7 @@ object FastSeek : RNVExoplayerPlugin {
   }
 
   override fun onInstanceRemoved(id: String, player: ExoPlayer) {
-    // Nothing is held: the player is read, set and let go in onInstanceCreated.
+    synchronized(players) { players.remove(player) }
   }
 
   /** Debug only. Reads the player; changes nothing about how it plays. */

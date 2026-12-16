@@ -18,6 +18,7 @@ class AppPackage : ReactPackage {
           MediaExportModule(reactContext),
           ZipModule(reactContext),
           RemuxModule(reactContext),
+          SeekModeModule(reactContext),
       )
 
   override fun createViewManagers(

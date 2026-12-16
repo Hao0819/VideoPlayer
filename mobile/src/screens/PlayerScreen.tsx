@@ -43,6 +43,7 @@ import {
   lockPortrait,
   unlockOrientation,
 } from '../services/screenOrientation';
+import { setSeekScrubbing } from '../services/seekMode';
 import { MIN_TOUCH, colors, fontSize, radius, spacing } from '../theme';
 import type { MediaItem } from '../services/mediaLibrary';
 import type { RootStackParamList } from '../navigation/types';
@@ -494,6 +495,32 @@ export function PlayerScreen({ route, navigation }: Props) {
     setEnded(false);
   }, []);
 
+  /**
+   * End a drag: put the player back to exact seeking, then make the final
+   * seek, then carry on playing if it was.
+   *
+   * The thumb is placed and the progress guard armed straight away, so
+   * nothing flickers while the switch is made; only the seek itself waits for
+   * it, which is a few milliseconds. Sent first, it could be answered with
+   * the nearest keyframe and land seconds from where the finger let go.
+   */
+  const finishDrag = useCallback(
+    (ratio: number | null) => {
+      const resume = resumeAfterDragRef.current;
+      resumeAfterDragRef.current = false;
+      if (ratio !== null) {
+        const target = Math.min(1, Math.max(0, ratio)) * durationRef.current;
+        setPosition(target);
+        lastSeekRef.current = { target, at: Date.now() };
+      }
+      setSeekScrubbing(false).then(() => {
+        if (ratio !== null) seekTo(ratio);
+        if (resume) setPaused(false);
+      });
+    },
+    [seekTo],
+  );
+
   const panResponder = useMemo(
     () =>
       PanResponder.create({
@@ -513,6 +540,9 @@ export function PlayerScreen({ route, navigation }: Props) {
           resumeAfterDragRef.current = !pausedRef.current;
           if (!pausedRef.current) setPaused(true);
           lastLiveSeekRef.current = 0;
+          // The picture follows the finger from the nearest keyframe while
+          // it is down; the final seek is exact (see finishDrag).
+          setSeekScrubbing(true);
         },
 
         onPanResponderMove: (_event, gesture) => {
@@ -525,11 +555,9 @@ export function PlayerScreen({ route, navigation }: Props) {
 
         onPanResponderRelease: () => {
           const ratio = scrubbingRef.current;
-          if (ratio !== null) seekTo(ratio);
           grabbedAtRef.current = null;
           setScrubbing(null);
-          if (resumeAfterDragRef.current) setPaused(false);
-          resumeAfterDragRef.current = false;
+          finishDrag(ratio);
         },
 
         onPanResponderTerminate: () => {
@@ -537,14 +565,12 @@ export function PlayerScreen({ route, navigation }: Props) {
           // finger got to rather than snapping back to where it started,
           // which is what the user was aiming at either way.
           const ratio = scrubbingRef.current;
-          if (ratio !== null) seekTo(ratio);
           grabbedAtRef.current = null;
           setScrubbing(null);
-          if (resumeAfterDragRef.current) setPaused(false);
-          resumeAfterDragRef.current = false;
+          finishDrag(ratio);
         },
       }),
-    [seekTo, followThumb],
+    [followThumb, finishDrag],
   );
 
   /** Switch to another item in the folder without leaving the screen. */
