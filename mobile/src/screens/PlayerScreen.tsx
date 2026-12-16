@@ -50,6 +50,15 @@ import type { RootStackParamList } from '../navigation/types';
 type Props = NativeStackScreenProps<RootStackParamList, 'Player'>;
 
 /** The speeds the picker offers. */
+/**
+ * After a seek, how long a progress report far from the target is distrusted,
+ * and how far counts as far. Reports already in flight from before the seek
+ * show the old position; a quarter-second poll and a seek that takes 70 to
+ * 150 ms both fit well inside this.
+ */
+const SEEK_SETTLE_MS = 800;
+const SEEK_NEAR_S = 2;
+
 const RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const;
 
 /** How long the controls stay up after a tap, while playing. */
@@ -175,6 +184,8 @@ export function PlayerScreen({ route, navigation }: Props) {
   const trackWidthRef = useRef(0);
   /** Where on the bar the finger went down, which the drag is measured from. */
   const grabbedAtRef = useRef<number | null>(null);
+  /** The last seek: where it was aimed and when, to spot progress reports from before it. */
+  const lastSeekRef = useRef<{ target: number; at: number } | null>(null);
 
   scrubbingRef.current = scrubbing;
   durationRef.current = duration;
@@ -337,6 +348,18 @@ export function PlayerScreen({ route, navigation }: Props) {
     // A drag owns the bar while it lasts. Letting playback write here too
     // would drag the thumb back under the finger every quarter second.
     if (scrubbingRef.current !== null) return;
+    // Right after a seek, a report that was already on its way from before
+    // it arrives showing the old position and would pull the thumb back to
+    // it. For a moment, only believe a report that is near where the seek
+    // was aimed. Playback gets the thumb back as soon as that window ends.
+    const seek = lastSeekRef.current;
+    if (
+      seek !== null &&
+      Date.now() - seek.at < SEEK_SETTLE_MS &&
+      Math.abs(data.currentTime - seek.target) > SEEK_NEAR_S
+    ) {
+      return;
+    }
     setPosition(data.currentTime);
   }, []);
 
@@ -440,6 +463,7 @@ export function PlayerScreen({ route, navigation }: Props) {
     if (total <= 0) return;
     const target = Math.min(1, Math.max(0, ratio)) * total;
     videoRef.current?.seek(target);
+    lastSeekRef.current = { target, at: Date.now() };
     // Move the thumb now instead of waiting for the next onProgress, or the
     // bar visibly springs back before it catches up.
     setPosition(target);
