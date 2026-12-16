@@ -40,6 +40,21 @@ class RemuxModule(private val reactContext: ReactApplicationContext) :
 
   private val main = Handler(Looper.getMainLooper())
 
+  /**
+   * What happened, in files/remux.txt, because the phone filters out what an
+   * app writes to logcat. Read it with:
+   *   adb exec-out run-as com.junha.mediaplayer cat files/remux.txt
+   */
+  private fun note(line: String) {
+    try {
+      val stamp = java.text.SimpleDateFormat("HH:mm:ss.SSS", java.util.Locale.US)
+          .format(java.util.Date())
+      File(reactContext.filesDir, "remux.txt").appendText("$stamp  $line\n")
+    } catch (e: Exception) {
+      // Never let the note cost the conversion it describes.
+    }
+  }
+
   /** Only touched on the main thread. */
   private var running: Transformer? = null
 
@@ -93,6 +108,7 @@ class RemuxModule(private val reactContext: ReactApplicationContext) :
       }
 
       keepScreenOn(true)
+      note("convert start: $inputPath -> $outputPath (input ${File(inputPath).length()} bytes)")
 
       val finish = { block: () -> Unit ->
         running = null
@@ -112,12 +128,17 @@ class RemuxModule(private val reactContext: ReactApplicationContext) :
                         // Off the main thread: the file can be gigabytes and the
                         // repair reads and rewrites its tail.
                         Thread {
+                              note(
+                                  "transformer done: ${File(outputPath).length()} bytes, " +
+                                      "duration ${exportResult.durationMs} ms")
                               val outcome =
                                   try {
                                     Mp4Config.repair(outputPath)
                                   } catch (e: Exception) {
+                                    note("repair threw: $e")
                                     Mp4Config.Result.UNFIXABLE
                                   }
+                              note("repair: $outcome, file now ${File(outputPath).length()} bytes")
                               main.post {
                                 finish {
                                   if (outcome == Mp4Config.Result.UNFIXABLE) {
@@ -143,6 +164,10 @@ class RemuxModule(private val reactContext: ReactApplicationContext) :
                           exportResult: ExportResult,
                           exportException: ExportException,
                       ) {
+                        note(
+                            "transformer error: code=${exportException.errorCodeName} " +
+                                "message=${exportException.message} " +
+                                "cause=${exportException.cause}")
                         finish {
                           promise.reject(ERR_FAILED, exportException.message, exportException)
                         }
@@ -156,6 +181,7 @@ class RemuxModule(private val reactContext: ReactApplicationContext) :
             EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(File(inputPath)))).build()
         transformer.start(item, outputPath)
       } catch (e: Exception) {
+        note("convert threw: $e")
         finish { promise.reject(ERR_FAILED, e.message, e) }
       }
     }
