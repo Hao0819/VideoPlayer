@@ -12,6 +12,7 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.video.VideoFrameMetadataListener
 import com.brentvatne.exoplayer.RNVExoplayerPlugin
 
 /**
@@ -75,6 +76,7 @@ object FastSeek : RNVExoplayerPlugin {
       val timer = SeekTimer(player)
       player.addListener(timer)
       player.addAnalyticsListener(timer)
+      player.setVideoFrameMetadataListener(timer)
     }
   }
 
@@ -83,9 +85,38 @@ object FastSeek : RNVExoplayerPlugin {
   }
 
   /** Debug only. Reads the player; changes nothing about how it plays. */
-  private class SeekTimer(private val player: ExoPlayer) : Player.Listener, AnalyticsListener {
-    private var seekStart = 0L
-    private var waiting = false
+  private class SeekTimer(private val player: ExoPlayer) :
+      Player.Listener, AnalyticsListener, VideoFrameMetadataListener {
+    // Written on the app thread, read on the playback thread.
+    @Volatile private var seekStart = 0L
+    @Volatile private var waiting = false
+    @Volatile private var framesLeft = 0
+    @Volatile private var lastFrameAt = 0L
+
+    /**
+     * Every picture handed to the screen right after a seek: its time in the
+     * video, and how long after the seek it went out. The first-frame event
+     * only says that one picture arrived; a picture that arrives and then sits
+     * for seconds, while the sound plays on, needs to see the ones that follow.
+     * Only the first dozen are written, then any pause of over 250 ms.
+     */
+    override fun onVideoFrameAboutToBeRendered(
+        presentationTimeUs: Long,
+        releaseTimeNs: Long,
+        format: Format,
+        mediaFormat: android.media.MediaFormat?,
+    ) {
+      if (seekStart == 0L) return
+      val now = SystemClock.elapsedRealtime()
+      val gap = now - lastFrameAt
+      lastFrameAt = now
+      if (framesLeft > 0) {
+        framesLeft -= 1
+        note("  frame pts=${presentationTimeUs / 1000}ms at +${now - seekStart}ms")
+      } else if (gap > 250) {
+        note("  frame pts=${presentationTimeUs / 1000}ms at +${now - seekStart}ms (${gap}ms after the one before)")
+      }
+    }
 
     override fun onPositionDiscontinuity(
         oldPosition: Player.PositionInfo,
@@ -94,6 +125,8 @@ object FastSeek : RNVExoplayerPlugin {
     ) {
       if (reason == Player.DISCONTINUITY_REASON_SEEK) {
         seekStart = SystemClock.elapsedRealtime()
+        lastFrameAt = seekStart
+        framesLeft = 12
         waiting = true
         note(
             "seek: from ${oldPosition.positionMs}ms to ${newPosition.positionMs}ms " +
