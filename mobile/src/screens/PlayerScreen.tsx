@@ -57,6 +57,8 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Player'>;
  * 150 ms both fit well inside this.
  */
 const SEEK_SETTLE_MS = 800;
+/** Least gap between the picture following the thumb during a drag. */
+const LIVE_SEEK_MS = 120;
 const SEEK_NEAR_S = 2;
 
 const RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const;
@@ -186,9 +188,15 @@ export function PlayerScreen({ route, navigation }: Props) {
   const grabbedAtRef = useRef<number | null>(null);
   /** The last seek: where it was aimed and when, to spot progress reports from before it. */
   const lastSeekRef = useRef<{ target: number; at: number } | null>(null);
+  /** Whether playback was running when the drag began, so it can carry on after. */
+  const resumeAfterDragRef = useRef(false);
+  const pausedRef = useRef(false);
+  /** When the picture last followed the thumb during a drag. */
+  const lastLiveSeekRef = useRef(0);
 
   scrubbingRef.current = scrubbing;
   durationRef.current = duration;
+  pausedRef.current = paused;
   trackWidthRef.current = trackWidth;
 
   const { uri, assetId, title } = current;
@@ -458,6 +466,22 @@ export function PlayerScreen({ route, navigation }: Props) {
    * this one as soon as the drag leaves the bar -- and dragging past the end
    * of the bar is exactly what someone does when they want the end.
    */
+  /**
+   * Move the picture to follow the thumb while it is still held. At most one
+   * seek every LIVE_SEEK_MS: a seek takes 80 to 500 ms here, and asking for
+   * one per touch event (about every 16 ms) would queue far more than the
+   * player can answer, and each new one cancels the last, so nothing would
+   * ever get drawn.
+   */
+  const followThumb = useCallback((ratio: number) => {
+    const total = durationRef.current;
+    if (total <= 0) return;
+    const now = Date.now();
+    if (now - lastLiveSeekRef.current < LIVE_SEEK_MS) return;
+    lastLiveSeekRef.current = now;
+    videoRef.current?.seek(Math.min(1, Math.max(0, ratio)) * total);
+  }, []);
+
   const seekTo = useCallback((ratio: number) => {
     const total = durationRef.current;
     if (total <= 0) return;
@@ -484,12 +508,19 @@ export function PlayerScreen({ route, navigation }: Props) {
           grabbedAtRef.current = ratio;
           setControlsVisible(true);
           setScrubbing(ratio);
+          // Sound chops when the position is thrown around under it, so hold
+          // playback still for the drag and put it back afterwards.
+          resumeAfterDragRef.current = !pausedRef.current;
+          if (!pausedRef.current) setPaused(true);
+          lastLiveSeekRef.current = 0;
         },
 
         onPanResponderMove: (_event, gesture) => {
           const width = trackWidthRef.current;
           if (width <= 0 || grabbedAtRef.current === null) return;
-          setScrubbing(clamp(grabbedAtRef.current + gesture.dx / width));
+          const ratio = clamp(grabbedAtRef.current + gesture.dx / width);
+          setScrubbing(ratio);
+          followThumb(ratio);
         },
 
         onPanResponderRelease: () => {
@@ -497,6 +528,8 @@ export function PlayerScreen({ route, navigation }: Props) {
           if (ratio !== null) seekTo(ratio);
           grabbedAtRef.current = null;
           setScrubbing(null);
+          if (resumeAfterDragRef.current) setPaused(false);
+          resumeAfterDragRef.current = false;
         },
 
         onPanResponderTerminate: () => {
@@ -507,9 +540,11 @@ export function PlayerScreen({ route, navigation }: Props) {
           if (ratio !== null) seekTo(ratio);
           grabbedAtRef.current = null;
           setScrubbing(null);
+          if (resumeAfterDragRef.current) setPaused(false);
+          resumeAfterDragRef.current = false;
         },
       }),
-    [seekTo],
+    [seekTo, followThumb],
   );
 
   /** Switch to another item in the folder without leaving the screen. */
