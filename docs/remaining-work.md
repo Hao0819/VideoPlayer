@@ -351,45 +351,34 @@ reused.
 whatever formats they have. A zip of AV1 clips still will not play on this
 phone.
 
-## Converting a transport stream to mp4 (written, not yet run on a device)
+## Converting a transport stream to mp4: tried twice, given up
 
-Player menu -> "Convert to mp4", shown only when the file's bytes are an MPEG
-transport stream (read from the file, not its name: one is called .mp4).
-`RemuxModule.kt` uses Media3's Transformer, which reads with the parser the
-player uses and copies audio and video across without re-encoding.
+Second attempt, written 2026-12-17 and removed the same day. It is in git
+history (a884ab8 to a8fa670) if it is ever wanted again.
 
-This is the second attempt. The first used MediaExtractor, stopped reading
-after about ten seconds and deleted the originals. What is different:
+It used Media3's Transformer. The first converted file, a small 720p H.264
+stream, played as green, broken pictures although it was the right size and
+length. Two real defects were found and repaired in the moov box: an avcC with
+no SPS or PPS, and sample durations of 9 ticks where 3600 belonged. The repair
+was verified on a copy of the broken file (display times and total length
+identical, every box agreeing with its children). The second file, a 2-hour
+1080p H.264 stream, was converted with those repairs in place and still played
+green from the first frame and after seeking to the middle, on the Honor 90
+Lite's MediaTek decoder.
 
-- The original is never modified, moved or deleted. The mp4 is a new file and
-  a new row in the same folder, named "<name> (mp4)".
-- The result is checked without needing the length of the source, which a
-  transport stream does not have: the file must be at least 75 % of the
-  original's size, and the mp4 must report a length. Otherwise the file this
-  run wrote is removed and no row is added.
-- Free space of about 1.1x the file is required before starting.
+What was checked on that file and found correct: the avcC (SPS and PPS
+present, level 4.0), every sample's NAL framing for the first 2088 samples,
+sync-sample marks matching the IDR frames, sample sizes (no cap, largest
+365 KB), timing, and the first frame's SPS and IDR bytes, which are identical
+to the ones in the source transport stream. The same decoder plays other mp4
+files from this library without trouble. Nothing found explains the green; the
+phone's decoder was never observed directly, so the cause is still unknown.
 
-What the first two attempts produced, and why the result is now checked and
-patched rather than trusted: Media3's mp4 writer, handed a transport stream,
-wrote a file whose every byte of video was present and whose length was right,
-but which played as green, broken pictures. Two separate defects, both in the
-moov box, both now repaired by `Mp4Config.kt` after the conversion:
+Not tried: playing the converted file in a different player (export it to the
+gallery and open it there), which would say whether the file or this player is
+at fault. If this is picked up again, start there.
 
-1. An avcC with no SPS and no PPS, and a level that was not the stream's. A
-   transport stream keeps those inside the video, so the writer had nothing to
-   copy. Hardware decoders are configured from that box.
-2. Sample durations that were nonsense: of 2343 frames, 1710 claimed to be a
-   tenth of a millisecond apart and 505 four frames apart, although the display
-   times were an even 3600 ticks and the total length was right. A player paces
-   itself by those, so every frame was late; the trace showed 90 to 99 dropped
-   every few seconds, which is all of them, and a player that skips input
-   buffers that late feeds the decoder frames whose references it has thrown
-   away -- which is what green blocks are.
-
-Both repairs were tried on a copy of the broken file first, and the second
-keeps every display time and the track's length to the tick. HEVC is not
-patched: an empty hvcC is reported and the conversion discarded.
-
-Untested: whether Transformer reads a whole damaged stream (the library's
-22242 has about 1.9 MB of garbage at the end), how long a 4.7 GB file takes,
-and whether the app stays alive that long. First try the 11 MB file.
+What it was for: seeking in a transport stream shows the picture from the
+next keyframe after the target while the sound starts at the target, and a
+damaged stream has no length at all. Neither can be fixed inside the player;
+only a different container fixes them.

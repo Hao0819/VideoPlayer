@@ -142,30 +142,6 @@ const en = {
   'player.autoplayOff': 'Off. A video that finishes stays finished.',
   'player.setCover': 'Set as folder cover',
   'player.moveTo': 'Move to folder',
-  'player.convert': 'Convert to mp4 (seekable copy)',
-  'convert.title': 'Converting to mp4',
-  'convert.finishedTitle': 'Conversion finished',
-  'convert.starting': 'Starting...',
-  'convert.keepOpen':
-    'Keep the app open and the screen on until this is done. A big file takes several minutes. The original is not touched.',
-  'convert.stop': 'Stop',
-  'convert.stopping': 'Stopping...',
-  'convert.done':
-    'The mp4 is in the same folder, named with "(mp4)". Play it and check it before deciding about the original.',
-  'convert.originalKept': 'The original is still there. Nothing was deleted.',
-  'convert.cancelled': 'Stopped. The unfinished file was removed; the original is untouched.',
-  'convert.failedSpace':
-    'Not enough free space. The copy needs about as much room as the original.',
-  'convert.failedUnavailable':
-    'This build cannot convert, or the video is no longer in the library.',
-  'convert.failedTooSmall':
-    'The result came out far smaller than the original, so it was discarded. The original is untouched.',
-  'convert.failedNoLength':
-    'The result could not report how long it is, so it was discarded. The original is untouched.',
-  'convert.failedNoConfig':
-    'The result had no decoder settings and would have played as a green, broken picture, so it was discarded. The original is untouched.',
-  'convert.failedError':
-    'The conversion failed and the unfinished file was removed. The original is untouched.',
   'player.coverSet': 'Folder cover updated',
   'player.coverFailed': 'Could not set the cover',
 
@@ -410,26 +386,6 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'player.autoplayOff': '已关闭。播完就停在那里。',
   'player.setCover': '设为文件夹封面',
   'player.moveTo': '移动到文件夹',
-  'player.convert': '转成 mp4(可拖进度的副本)',
-  'convert.title': '正在转成 mp4',
-  'convert.finishedTitle': '转换结束',
-  'convert.starting': '准备中…',
-  'convert.keepOpen':
-    '完成之前请保持 App 打开、屏幕常亮。大文件要几分钟。原文件不会被动。',
-  'convert.stop': '停止',
-  'convert.stopping': '正在停止…',
-  'convert.done':
-    'mp4 已放在同一个文件夹,名字后面带「(mp4)」。先播放检查,再决定原文件要不要留。',
-  'convert.originalKept': '原文件还在,什么都没有删。',
-  'convert.cancelled': '已停止。没完成的文件已删除,原文件没动。',
-  'convert.failedSpace': '剩余空间不够。副本需要和原文件差不多大的空间。',
-  'convert.failedUnavailable': '这个版本不能转换,或者这个视频已经不在资料库里。',
-  'convert.failedTooSmall':
-    '转出来的文件比原文件小太多,已丢弃。原文件没动。',
-  'convert.failedNoLength': '转出来的文件读不出时长,已丢弃。原文件没动。',
-  'convert.failedNoConfig':
-    '转出来的文件缺少解码设置,播放会是绿色花屏,所以已丢弃。原文件没动。',
-  'convert.failedError': '转换失败,没完成的文件已删除。原文件没动。',
   'player.coverSet': '封面已更新',
   'player.coverFailed': '设置封面失败',
 
