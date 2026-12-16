@@ -66,7 +66,7 @@ object FastSeek : RNVExoplayerPlugin {
   private const val USE_TS_INDEX = true
 
   /**
-   * A local transport stream is read through [IndexedTsExtractors], which
+   * A local file that is a transport stream is read through [IndexedTsExtractors], which
    * seeks from a list of its keyframes once it has one. Everything else keeps
    * react-native-video's own source.
    */
@@ -79,7 +79,8 @@ object FastSeek : RNVExoplayerPlugin {
     val uri = source.uri ?: return null
     if (uri.scheme != null && uri.scheme != "file") return null
     val path = uri.path ?: return null
-    if (!path.endsWith(".ts", ignoreCase = true)) return null
+    // By the bytes, not the name: some are transport streams called .mp4.
+    if (!TsIndexer.looksLikeTransportStream(path)) return null
     return ProgressiveMediaSource.Factory(mediaDataSourceFactory, IndexedTsExtractors(path))
   }
 

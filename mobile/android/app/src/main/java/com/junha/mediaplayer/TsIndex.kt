@@ -67,6 +67,8 @@ object TsIndexer {
   private const val MAGIC = 0x54534958
   private const val VERSION = 1
   private const val MAX_ENTRIES = 1_000_000
+  /** How much junk may sit in front of the first packet. */
+  private const val JUNK_LIMIT = 2000
   /** The longest playback is held up for a first scan. */
   private const val WAIT_MS = 20_000L
   /** One 30 fps frame in 90 kHz ticks: the last frame lasts a while too. */
@@ -78,6 +80,29 @@ object TsIndexer {
 
   fun attach(context: Context) {
     dir = File(context.filesDir, "tsindex")
+  }
+
+  /**
+   * Whether the file's bytes are an MPEG transport stream, whatever it is
+   * called. One file in the library is a transport stream named .mp4, and the
+   * import cannot always tell from a name, so this looks: a 0x47 at the start
+   * of five packets in a row, allowing a little junk before the first.
+   */
+  fun looksLikeTransportStream(path: String): Boolean {
+    return try {
+      RandomAccessFile(path, "r").use { file ->
+        val head = ByteArray(JUNK_LIMIT + PACKET * 5)
+        val read = file.read(head)
+        for (start in 0 until minOf(JUNK_LIMIT, read - PACKET * 5 + 1)) {
+          var run = true
+          for (k in 0 until 5) if (head[start + k * PACKET] != SYNC) run = false
+          if (run) return@use true
+        }
+        false
+      }
+    } catch (e: Exception) {
+      false
+    }
   }
 
   /**
