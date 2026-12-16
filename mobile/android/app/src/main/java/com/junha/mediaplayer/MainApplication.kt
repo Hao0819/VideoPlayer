@@ -28,6 +28,7 @@ class MainApplication : Application(), ReactApplication {
 
     // Before any <Video> exists, so every player it hands out is already set
     // to seek to the nearest keyframe. See FastSeek.
+    FastSeek.attach(this)
     ReactNativeVideoManager.getInstance().registerPlugin(FastSeek)
 
     // Must come after loadReactNative: RN installs its own uncaught

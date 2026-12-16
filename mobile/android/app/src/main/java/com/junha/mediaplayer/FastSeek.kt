@@ -1,7 +1,13 @@
 package com.junha.mediaplayer
 
+import android.content.Context
 import android.os.SystemClock
-import android.util.Log
+import androidx.media3.common.Format
+import androidx.media3.exoplayer.DecoderReuseEvaluation
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
@@ -29,20 +35,43 @@ import com.brentvatne.exoplayer.RNVExoplayerPlugin
  * position has to be estimated from the bitrate and the stream scanned for a
  * sync point, and no seek mode avoids that.
  *
- * In a debug build the player is also timed, under the tag SeekTrace: which
- * decoder it opened, and how long each seek took to reach a ready state and
- * to put a first frame on screen. The report that the picture still lags after
- * this was in place could not be checked by reading code, and the numbers
- * settle it.
+ * In a debug build the player is also timed: which decoder it opened, and how
+ * long each seek took to reach a ready state and to put a first frame on
+ * screen. The report that the picture still lags after this was in place could
+ * not be checked by reading code, and the numbers settle it.
+ *
+ * They go to a file, not to logcat. The test device filters out what an app
+ * writes there (see CrashLogger), so lines logged the ordinary way were never
+ * seen. Read it back with:
+ *   adb exec-out run-as com.junha.mediaplayer cat files/seektrace.txt
  */
 object FastSeek : RNVExoplayerPlugin {
-  private const val TAG = "SeekTrace"
+  private const val FILE_NAME = "seektrace.txt"
+
+  private var trace: File? = null
+
+  /** Where the debug timing is written. Called once, before any player exists. */
+  fun attach(context: Context) {
+    trace = File(context.filesDir, FILE_NAME)
+  }
+
+  @Synchronized
+  private fun note(line: String) {
+    val file = trace ?: return
+    try {
+      val stamp = SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(Date())
+      file.appendText("$stamp  $line\n")
+    } catch (e: Exception) {
+      // A trace that cannot be written must never cost the playback it is
+      // watching.
+    }
+  }
 
   override fun onInstanceCreated(id: String, player: ExoPlayer) {
     player.setSeekParameters(SeekParameters.CLOSEST_SYNC)
 
     if (BuildConfig.DEBUG) {
-      Log.i(TAG, "player created, seekParameters=${player.seekParameters}")
+      note("player created, seekParameters=${player.seekParameters}")
       val timer = SeekTimer(player)
       player.addListener(timer)
       player.addAnalyticsListener(timer)
@@ -66,25 +95,24 @@ object FastSeek : RNVExoplayerPlugin {
       if (reason == Player.DISCONTINUITY_REASON_SEEK) {
         seekStart = SystemClock.elapsedRealtime()
         waiting = true
-        Log.i(
-            TAG,
+        note(
             "seek: from ${oldPosition.positionMs}ms to ${newPosition.positionMs}ms " +
                 "(params=${player.seekParameters}, playWhenReady=${player.playWhenReady})",
         )
       } else if (reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) {
-        Log.i(TAG, "seek adjusted to ${newPosition.positionMs}ms")
+        note("seek adjusted to ${newPosition.positionMs}ms")
       }
     }
 
     override fun onPlaybackStateChanged(state: Int) {
       if (waiting && state == Player.STATE_READY) {
-        Log.i(TAG, "ready ${SystemClock.elapsedRealtime() - seekStart}ms after the seek")
+        note("ready ${SystemClock.elapsedRealtime() - seekStart}ms after the seek")
       }
     }
 
     override fun onRenderedFirstFrame() {
       if (waiting) {
-        Log.i(TAG, "first frame ${SystemClock.elapsedRealtime() - seekStart}ms after the seek")
+        note("first frame ${SystemClock.elapsedRealtime() - seekStart}ms after the seek")
         waiting = false
       }
     }
@@ -95,7 +123,26 @@ object FastSeek : RNVExoplayerPlugin {
         initializedTimestampMs: Long,
         initializationDurationMs: Long,
     ) {
-      Log.i(TAG, "video decoder: $decoderName (opened in ${initializationDurationMs}ms)")
+      note("video decoder: $decoderName (opened in ${initializationDurationMs}ms)")
+    }
+
+    override fun onVideoInputFormatChanged(
+        eventTime: AnalyticsListener.EventTime,
+        format: Format,
+        decoderReuseEvaluation: DecoderReuseEvaluation?,
+    ) {
+      note(
+          "video format: ${format.sampleMimeType} ${format.codecs} " +
+              "${format.width}x${format.height} ${format.frameRate}fps",
+      )
+    }
+
+    override fun onDroppedVideoFrames(
+        eventTime: AnalyticsListener.EventTime,
+        droppedFrames: Int,
+        elapsedMs: Long,
+    ) {
+      note("dropped $droppedFrames frames in ${elapsedMs}ms")
     }
   }
 }
