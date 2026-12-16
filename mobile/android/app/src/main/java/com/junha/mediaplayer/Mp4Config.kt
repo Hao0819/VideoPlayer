@@ -100,6 +100,8 @@ object Mp4Config {
           if (edits.isEmpty()) return Result.ALREADY_FINE
 
           val rebuilt = apply(moov, edits, intArrayOf(trak, mdia, minf, stbl), stsd, entry)
+          // Never cut the file for a moov that does not describe itself.
+          if (!consistent(rebuilt)) return Result.UNFIXABLE
           file.setLength(moovAt)
           file.seek(moovAt)
           file.write(rebuilt)
@@ -128,6 +130,11 @@ object Mp4Config {
       stsd: Int,
       sampleEntry: Int,
   ): ByteArray {
+    // Where the sample entry ends, before anything is moved. The timing tables
+    // come after it in stbl, so "after the entry starts" is not "inside it":
+    // counting those once made stsd and the entry claim to be larger than they
+    // are, which no player will open.
+    val entryEnd = sampleEntry + u32(moov, sampleEntry)
     var out = moov
     for (edit in edits.sortedByDescending { it.at }) {
       val next = ByteArray(out.size + edit.delta)
@@ -148,7 +155,8 @@ object Mp4Config {
     for (at in containers) put32(out, at, u32(out, at) + whole)
 
     // The decoder configuration is the one edit inside the sample entry.
-    val inEntry = edits.filter { it.at >= sampleEntry }.sumOf { it.delta }
+    val inEntry =
+        edits.filter { it.at >= sampleEntry && it.at < entryEnd }.sumOf { it.delta }
     if (inEntry != 0) {
       put32(out, stsd, u32(out, stsd) + inEntry)
       put32(out, sampleEntry, u32(out, sampleEntry) + inEntry)
@@ -381,6 +389,62 @@ object Mp4Config {
       }
     }
     return box.toByteArray()
+  }
+
+  /**
+   * Whether every box in [moov] holds exactly its children, down to the sample
+   * entry. A wrong size anywhere is what makes a player refuse the file, so
+   * this runs on the result before the original tail is thrown away.
+   */
+  private fun consistent(moov: ByteArray): Boolean {
+    if (u32(moov, 0) != moov.size) return false
+    return fills(moov, 0, 8) && everyTrack(moov)
+  }
+
+  private fun everyTrack(moov: ByteArray): Boolean {
+    var trak = child(moov, 8, moov.size, "trak")
+    while (trak >= 0) {
+      var at = trak
+      for (name in arrayOf("mdia", "minf", "stbl")) {
+        if (!fills(moov, at, at + 8)) return false
+        at = child(moov, at + 8, at + u32(moov, at), name)
+        if (at < 0) return false
+      }
+      if (!fills(moov, at, at + 8)) return false // stbl
+      val stsd = child(moov, at + 8, at + u32(moov, at), "stsd")
+      if (stsd >= 0) {
+        // The sample entries sit after the box header, version and count.
+        if (!fills(moov, stsd, stsd + 16)) return false
+        var entry = stsd + 16
+        while (entry < stsd + u32(moov, stsd)) {
+          val type = type(moov, entry)
+          // A video entry has its fixed fields before its boxes.
+          val inside =
+              if (type == "avc1" || type == "avc3" || type == "hvc1" || type == "hev1") {
+                entry + 8 + VISUAL_ENTRY_FIELDS
+              } else {
+                -1
+              }
+          if (inside >= 0 && !fills(moov, entry, inside)) return false
+          entry += u32(moov, entry)
+        }
+      }
+      trak = child(moov, trak + u32(moov, trak), moov.size, "trak")
+    }
+    return true
+  }
+
+  /** Whether the boxes from [start] to the end of the box at [box] add up. */
+  private fun fills(bytes: ByteArray, box: Int, start: Int): Boolean {
+    val end = box + u32(bytes, box)
+    if (end > bytes.size) return false
+    var at = start
+    while (at + 8 <= end) {
+      val size = u32(bytes, at)
+      if (size < 8 || at + size > end) return false
+      at += size
+    }
+    return at == end
   }
 
   // --- Reading the file's boxes -------------------------------------------
