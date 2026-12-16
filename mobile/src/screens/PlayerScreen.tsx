@@ -710,7 +710,18 @@ export function PlayerScreen({ route, navigation }: Props) {
                 style={styles.trackTouch}
                 accessibilityRole="adjustable"
                 accessibilityLabel={t('player.seek')}>
-                <View style={styles.track} onLayout={onTrackLayout}>
+                {/*
+                  pointerEvents none, so a touch is always reported against the
+                  wrapper above. locationX is measured from whichever view is
+                  under the finger, and the finger lands on the thumb or the
+                  filled part -- children of this view -- so without this a
+                  grab on the thumb reads as a position near 0 and the thumb
+                  jumps to the start.
+                */}
+                <View
+                  pointerEvents="none"
+                  style={styles.track}
+                  onLayout={onTrackLayout}>
                   <View
                     style={[styles.trackFill, { width: `${progress * 100}%` }]}
                   />
