@@ -9,6 +9,13 @@
 
 /** A folder is a label, not a directory. Nothing on disk moves with it. */
 export type Folder = {
+  /**
+   * When this folder was pinned, or undefined when it is not.
+   *
+   * Pinned folders come first in whatever list they are in, newest pin
+   * first, so pinning one again is how it is moved back to the front.
+   */
+  pinnedAt?: number;
   id: string;
   name: string;
   /**

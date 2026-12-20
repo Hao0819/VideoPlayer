@@ -94,6 +94,17 @@ const MIGRATIONS: ReadonlyArray<readonly string[]> = [
        REFERENCES folders (id) ON DELETE SET NULL`,
     'CREATE INDEX idx_folders_parent ON folders (parent_id)',
   ],
+
+  // 4 -> 5: folders kept at the top of the list they are in.
+  //
+  // When it was pinned, not a flag. That gives the pinned ones an order of
+  // their own, and a way to change it: pinning one again moves it back to
+  // the front. A flag would have left them in whatever order they happened
+  // to be made in, with nothing the user could do about it.
+  //
+  // Null for everything that exists, so nothing moves until something is
+  // pinned.
+  ['ALTER TABLE folders ADD COLUMN pinned_at INTEGER'],
 ];
 
 /** The version a fresh or fully migrated database reports. */

@@ -26,6 +26,7 @@ export {
 export {
   createFolder,
   findFolderByName,
+  getFolder,
   renameFolder,
   setFolderCover,
   setFolderPrivate,
@@ -33,6 +34,7 @@ export {
   listFolders,
   listFolderTree,
   setFolderParent,
+  setFolderPinned,
   listFolderSummaries,
   countUncategorised,
 } from './folders';

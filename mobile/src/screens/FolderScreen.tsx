@@ -25,8 +25,10 @@ import { useI18n } from '../i18n/I18nProvider';
 import { isComicOn, setComicOn } from '../services/playbackPrefs';
 import {
   deleteFolder,
+  getFolder,
   renameFolder,
   setFolderCover,
+  setFolderPinned,
   setFolderPrivate,
   sortFolderByName,
 } from '../db';
@@ -77,6 +79,14 @@ export function FolderScreen({ route, navigation }: Props) {
   const [choosingCover, setChoosingCover] = useState(false);
   const [reversed, setReversedState] = useState(false);
   const [isPrivate, setIsPrivate] = useState(route.params.locked === true);
+  /**
+   * Whether this folder is pinned, read when the screen opens.
+   *
+   * Not a route param: the library passes what it drew, and the pin can be
+   * changed from here, so the one thing that must be right is what the
+   * database says.
+   */
+  const [pinned, setPinned] = useState(false);
   const [lockable, setLockable] = useState<LockStatus | null>(null);
   const [busy, setBusy] = useState(false);
   // True until the folder has been read once. Without it the grid's empty
@@ -232,6 +242,15 @@ export function FolderScreen({ route, navigation }: Props) {
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
+
+      // Whether it is pinned, for the menu to offer the other one. Its own
+      // read: the contents say nothing about the folder holding them.
+      getFolder(folderId)
+        .then(folder => {
+          if (!cancelled) setPinned(folder?.pinnedAt !== undefined);
+        })
+        .catch(() => {});
+
       loadFolderContents(folderId)
         .then(next => {
           if (cancelled) return;
@@ -579,6 +598,17 @@ export function FolderScreen({ route, navigation }: Props) {
 
     folderActions.push(
       {
+        label: pinned ? t('folder.unpin') : t('folder.pin'),
+        onPress: () => {
+          setMenuOpen(false);
+          setNote(null);
+          const next = !pinned;
+          setFolderPinned(folderId, next)
+            .then(() => setPinned(next))
+            .catch(() => setNote(t('folder.pinFailed')));
+        },
+      },
+      {
         label: t('folder.newSubfolder'),
         onPress: () => {
           setMenuOpen(false);
@@ -631,6 +661,7 @@ export function FolderScreen({ route, navigation }: Props) {
               folder={child}
               countLabel={folderCountLabel(child, t)}
               lockedLabel={t('library.lockedFolder')}
+              pinnedLabel={t('library.pinnedFolder')}
               onPress={() => {
                 openChild(child).catch(() => clearNotice());
               }}

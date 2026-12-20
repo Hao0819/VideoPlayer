@@ -1,8 +1,9 @@
-import React, { useCallback, useState, useRef } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
   ScrollView,
+  TextInput,
   StyleSheet,
   Text,
   View,
@@ -52,6 +53,24 @@ export function MoveToScreen({ route, navigation }: Props) {
   const [folders, setFolders] = useState<readonly FolderPath[]>([]);
   /** The folder being moved, when one is. Its name heads the sheet. */
   const [movingName, setMovingName] = useState('');
+
+  /**
+   * Narrows the list as it is typed.
+   *
+   * Matched against the whole path, so "真白 / 第二季" is found by either
+   * half of it, and a folder deep in a tree is one word away rather than a
+   * scroll away. Not a database query: every folder is already here, and a
+   * query per keystroke would be slower than looking at an array.
+   */
+  const [query, setQuery] = useState('');
+
+  const matching = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    if (needle === '') return folders;
+    return folders.filter(folder =>
+      folder.path.toLowerCase().includes(needle),
+    );
+  }, [folders, query]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -218,6 +237,23 @@ export function MoveToScreen({ route, navigation }: Props) {
           : t('moveTo.folderSubtitle', { name: movingName })}
       </Text>
 
+      {/*
+        Hidden while there is almost nothing to search. A field that filters
+        four rows is one more thing on the screen and no help at all.
+      */}
+      {!loading && folders.length >= SEARCH_FROM ? (
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder={t('moveTo.search')}
+          placeholderTextColor={colors.textSecondary}
+          style={styles.search}
+          autoCorrect={false}
+          returnKeyType="search"
+          clearButtonMode="while-editing"
+        />
+      ) : null}
+
       {failed ? <Text style={styles.error}>{t('moveTo.failed')}</Text> : null}
 
       {loading ? (
@@ -234,6 +270,7 @@ export function MoveToScreen({ route, navigation }: Props) {
         a folder is never in that bucket.
       */}
       {!loading &&
+      query.trim() === '' &&
       (moveFolderId !== undefined || fromFolderId !== UNCATEGORISED_ID) ? (
         <Pressable
           onPress={() =>
@@ -255,7 +292,7 @@ export function MoveToScreen({ route, navigation }: Props) {
         </Pressable>
       ) : null}
 
-      {folders.map(folder => (
+      {matching.map(folder => (
         <Pressable
           key={folder.id}
           onPress={() => moveTo(folder.id, folder.path)}
@@ -268,7 +305,16 @@ export function MoveToScreen({ route, navigation }: Props) {
         </Pressable>
       ))}
 
-      {!loading && folders.length === 0 && fromFolderId === UNCATEGORISED_ID ? (
+      {!loading && matching.length === 0 && query.trim() !== '' ? (
+        <Text style={styles.empty}>
+          {t('moveTo.noMatch', { query: query.trim() })}
+        </Text>
+      ) : null}
+
+      {!loading &&
+      folders.length === 0 &&
+      query.trim() === '' &&
+      fromFolderId === UNCATEGORISED_ID ? (
         <Text style={styles.empty}>{t('moveTo.noFolders')}</Text>
       ) : null}
 
@@ -308,6 +354,9 @@ export function MoveToScreen({ route, navigation }: Props) {
   );
 }
 
+/** How many folders there have to be before a search field earns its place. */
+const SEARCH_FROM = 8;
+
 const styles = StyleSheet.create({
   root: {
     flex: 1,
@@ -338,6 +387,15 @@ const styles = StyleSheet.create({
   },
   centered: {
     paddingVertical: spacing.lg,
+  },
+  search: {
+    minHeight: MIN_TOUCH,
+    marginBottom: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.button,
+    backgroundColor: colors.surfaceRaised,
+    color: colors.textPrimary,
+    fontSize: fontSize.body,
   },
   row: {
     minHeight: 52,

@@ -44,6 +44,7 @@ const en = {
   'library.folderCount': '{count} items',
   'library.folderCountNested': '{folders} folders \u00b7 {items}',
   'library.uncategorised': 'Uncategorised',
+  'library.pinnedFolder': 'Pinned to the top',
   'library.lockedFolder': 'Private folder',
   'library.lockedTitle': 'Locked folder',
   'library.lockUncheckable':
@@ -88,6 +89,8 @@ const en = {
   'moveTo.newFolder': '+ New folder',
   'moveTo.moveHere': 'Move here',
   'moveTo.copyHere': 'Copy here',
+  'moveTo.search': 'Search folders',
+  'moveTo.noMatch': 'No folder matches \u201C{query}\u201D.',
   'moveTo.noFolders': 'No folders yet. Create one to move these into.',
   'moveTo.failed': 'The move did not go through. Nothing was moved.',
   'photo.setCover': 'Set as folder cover',
@@ -113,6 +116,9 @@ const en = {
   'folder.lockUnavailable':
     'The phone will not verify anyone right now, so this folder would not reopen. It reported: {reason}',
   'folder.reverse': 'Reverse the order',
+  'folder.pinFailed': 'Could not change the pin.',
+  'folder.pin': 'Pin to the top',
+  'folder.unpin': 'Stop pinning',
   'folder.newSubfolder': 'New folder in here',
   'folder.moveFolder': 'Move this folder\u2026',
   'folder.sortByName': 'Sort by file name',
@@ -353,6 +359,7 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'library.folderCount': '{count} 项',
   'library.folderCountNested': '{folders} 个文件夹 \u00b7 {items}',
   'library.uncategorised': '未分类',
+  'library.pinnedFolder': '已置顶',
   'library.lockedFolder': '私密文件夹',
   'library.lockedTitle': '已加锁的文件夹',
   'library.lockUncheckable':
@@ -393,6 +400,8 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'moveTo.newFolder': '+ 新建文件夹',
   'moveTo.moveHere': '移动到这里',
   'moveTo.copyHere': '复制到这里',
+  'moveTo.search': '搜索文件夹',
+  'moveTo.noMatch': '没有文件夹匹配「{query}」。',
   'moveTo.noFolders': '还没有文件夹。先建一个,再把这些移进去。',
   'moveTo.failed': '移动没有成功,什么都没动。',
   'photo.setCover': '设为文件夹封面',
@@ -416,6 +425,9 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'folder.lockUnavailable':
     '手机现在不肯验证任何人,加了锁就打不开了。它给出的原因是:{reason}',
   'folder.reverse': '反转顺序',
+  'folder.pinFailed': '置顶没有改成。',
+  'folder.pin': '置顶',
+  'folder.unpin': '取消置顶',
   'folder.newSubfolder': '在这里新建文件夹',
   'folder.moveFolder': '移动这个文件夹…',
   'folder.sortByName': '按文件名排序',

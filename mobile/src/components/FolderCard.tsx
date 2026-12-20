@@ -27,7 +27,8 @@ export function folderCountLabel(
 }
 
 /**
- * Folder card: its cover, name and count, with a lock badge when private.
+ * Folder card: its cover, name and count, with a badge when it is private
+ * or pinned.
  *
  * A chosen cover fills the card on its own. The 2x2 collage is what stands
  * in when nobody has chosen one -- four thumbnails say more about an
@@ -38,11 +39,13 @@ export function FolderCard({
   folder,
   countLabel,
   lockedLabel,
+  pinnedLabel,
   onPress,
 }: {
   folder: Folder;
   countLabel: string;
   lockedLabel: string;
+  pinnedLabel: string;
   onPress: () => void;
 }) {
   const slots = Array.from(
@@ -84,6 +87,17 @@ export function FolderCard({
           <View style={styles.lock} accessibilityLabel={lockedLabel} accessible>
             <View style={styles.lockBody} />
             <View style={styles.lockShackle} />
+          </View>
+        ) : null}
+
+        {/*
+          Left, so it never sits under the lock. A pinned folder is already
+          at the top of the list; the badge is there to say that this is why,
+          rather than leaving the order looking arbitrary.
+        */}
+        {folder.pinned ? (
+          <View style={styles.pin} accessibilityLabel={pinnedLabel} accessible>
+            <Text style={styles.pinMark}>{'\u2605'}</Text>
           </View>
         ) : null}
       </View>
@@ -128,6 +142,21 @@ const styles = StyleSheet.create({
   slotImage: {
     width: '100%',
     height: '100%',
+  },
+  pin: {
+    position: 'absolute',
+    top: spacing.sm,
+    left: spacing.sm,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(14,16,20,0.75)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pinMark: {
+    color: colors.accent,
+    fontSize: 15,
   },
   lock: {
     position: 'absolute',

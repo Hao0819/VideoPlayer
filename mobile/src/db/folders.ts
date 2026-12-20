@@ -15,6 +15,7 @@ function toFolder(row: Record<string, Scalar>): Folder {
     // SQLite has no boolean type; the column holds 0 or 1.
     isPrivate: Number(row.is_private) === 1,
     parentId: row.parent_id == null ? undefined : String(row.parent_id),
+    pinnedAt: row.pinned_at == null ? undefined : Number(row.pinned_at),
     createdAt: Number(row.created_at),
   };
 }
@@ -110,6 +111,32 @@ export async function setFolderParent(
   ]);
 }
 
+/**
+ * Pin a folder to the top of the list it is in, or let it back down.
+ *
+ * The moment is stored rather than a flag, so pinning a folder that is
+ * already pinned moves it to the front of the pinned ones. That is the only
+ * way the user has of ordering them, and it costs nothing to allow.
+ */
+/** One folder's own row, for a screen that is already inside it. */
+export async function getFolder(id: string): Promise<Folder | null> {
+  const db = await getDatabase();
+  const result = await db.execute('SELECT * FROM folders WHERE id = ?', [id]);
+  const row = result.rows[0];
+  return row === undefined ? null : toFolder(row);
+}
+
+export async function setFolderPinned(
+  id: string,
+  pinned: boolean,
+): Promise<void> {
+  const db = await getDatabase();
+  await db.execute('UPDATE folders SET pinned_at = ? WHERE id = ?', [
+    pinned ? Date.now() : null,
+    id,
+  ]);
+}
+
 export async function renameFolder(id: string, name: string): Promise<void> {
   const db = await getDatabase();
   await db.execute('UPDATE folders SET name = ? WHERE id = ?', [name, id]);
@@ -161,7 +188,12 @@ export async function deleteFolder(id: string): Promise<void> {
 
 export async function listFolders(): Promise<readonly Folder[]> {
   const db = await getDatabase();
-  const result = await db.execute('SELECT * FROM folders ORDER BY created_at');
+  const result = await db.execute(
+    // Pinned first, newest pin first. NULLs last whichever way the column
+    // is sorted, so the test comes before it.
+    `SELECT * FROM folders
+      ORDER BY pinned_at IS NULL, pinned_at DESC, created_at`,
+  );
   return result.rows.map(toFolder);
 }
 
@@ -267,7 +299,7 @@ export async function listFolderSummaries(
               AS child_count
        FROM folders f
       WHERE f.${parentSql}
-      ORDER BY f.created_at`,
+      ORDER BY f.pinned_at IS NULL, f.pinned_at DESC, f.created_at`,
     [...parentParams, ...typeParams, ...parentParams],
   );
 

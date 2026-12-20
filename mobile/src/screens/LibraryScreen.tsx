@@ -355,6 +355,7 @@ export function LibraryScreen() {
           folder={{ ...item, name: folderName(item) }}
           countLabel={folderCountLabel(item, t)}
           lockedLabel={t('library.lockedFolder')}
+          pinnedLabel={t('library.pinnedFolder')}
           onPress={() => {
             openFolder(item).catch(() => clearNotice());
           }}

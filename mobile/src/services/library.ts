@@ -34,6 +34,8 @@ export type Folder = {
   childCount: number;
   /** A private folder; opening it requires biometric unlock */
   locked: boolean;
+  /** Kept at the top of the list it is in. */
+  pinned: boolean;
   /**
    * What to draw on the card. One chosen cover, or up to four for the
    * collage that stands in when nobody has chosen.
@@ -93,6 +95,7 @@ function toFolder(summary: FolderSummary): Folder {
     itemCount: summary.itemCount,
     childCount: summary.childCount,
     locked: summary.isPrivate,
+    pinned: summary.pinnedAt !== undefined,
     // A locked folder shows no thumbnails at all. The lock badge used to sit
     // on top of four pictures of what it was meant to be keeping shut.
     coverUris: summary.isPrivate ? [] : summary.coverPaths.map(toFileUri),
@@ -134,6 +137,8 @@ export async function loadLibrary(
       itemCount: uncategorised,
       childCount: 0,
       locked: false,
+    // Uncategorised is already first; pinning it would mean nothing.
+    pinned: false,
       coverUris: [],
       hasCover: false,
     });
