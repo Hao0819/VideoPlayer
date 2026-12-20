@@ -7,7 +7,7 @@ import {
   unlink,
 } from '@dr.pogodin/react-native-fs';
 import { CameraRoll } from '@react-native-camera-roll/camera-roll';
-import { insertAsset, newId } from '../db';
+import { createFolder, findFolderByName, insertAsset, newId } from '../db';
 import type { MediaItem } from './mediaLibrary';
 
 /** Where imported files live, under the app's own storage. */
@@ -98,6 +98,15 @@ export type ImportReport = {
 export type ImportOutcome = {
   imported: number;
   failed: number;
+  /**
+   * How many folders the run filed things into, from the folders inside an
+   * archive. Counts the ones it found as well as the ones it made, since
+   * importing the same archive twice reuses them.
+   *
+   * Non-zero means the files are filed already, so the screen does not offer
+   * to put them all in one folder -- that would undo it.
+   */
+  foldersMade: number;
   /**
    * The rows this run created, in the order they were imported.
    *
@@ -191,6 +200,39 @@ export async function importMedia(options: {
   const deletable: string[] = [];
   /** Ids of the rows written, so the screen can offer to file them. */
   const assetIds: string[] = [];
+
+  /**
+   * Folders made for this run, by their path under the destination.
+   *
+   * An archive's folders are made the first time something needs one, not
+   * up front: an archive that turns out to hold nothing readable should
+   * leave no empty folders behind, and nothing is known to be readable
+   * until it has been copied and checked.
+   */
+  const madeFolders = new Map<string, string>();
+
+  /** Where one item goes: the destination, or a folder under it. */
+  const folderFor = async (
+    path: readonly string[] | undefined,
+  ): Promise<string | null> => {
+    let parent = targetFolderId ?? null;
+    if (path === undefined) return parent;
+
+    let key = '';
+    for (const name of path) {
+      key += `/${name}`;
+      const made = madeFolders.get(key);
+      if (made !== undefined) {
+        parent = made;
+        continue;
+      }
+      const existing = await findFolderByName(parent, name);
+      const id = existing ?? (await createFolder({ name, parentId: parent }));
+      madeFolders.set(key, id.id);
+      parent = id.id;
+    }
+    return parent;
+  };
   let imported = 0;
   let failed = 0;
 
@@ -236,7 +278,7 @@ export async function importMedia(options: {
         privatePath: destination,
         size: written.size,
         durationMs: item.durationMs,
-        folderId: targetFolderId ?? undefined,
+        folderId: (await folderFor(item.folderPath)) ?? undefined,
         importedAt,
         position: i,
       });
@@ -277,6 +319,7 @@ export async function importMedia(options: {
       imported,
       failed,
       assetIds,
+      foldersMade: madeFolders.size,
       cancelled,
       originalsDeleted: false,
       deleteNote: 'not-requested',
@@ -289,6 +332,7 @@ export async function importMedia(options: {
       imported,
       failed,
       assetIds,
+      foldersMade: madeFolders.size,
       cancelled,
       originalsDeleted: false,
       deleteNote: imported === 0 ? 'not-requested' : 'unsupported',
@@ -305,6 +349,7 @@ export async function importMedia(options: {
       imported,
       failed,
       assetIds,
+      foldersMade: madeFolders.size,
       cancelled,
       originalsDeleted: false,
       deleteNote: 'cancelled',
@@ -317,7 +362,14 @@ export async function importMedia(options: {
     // dialog for every uri, rather than one per file.
     await CameraRoll.deletePhotos(deletable);
     emit(-1, 'finished');
-    return { imported, failed, assetIds, cancelled, originalsDeleted: true };
+    return {
+      imported,
+      failed,
+      assetIds,
+      foldersMade: madeFolders.size,
+      cancelled,
+      originalsDeleted: true,
+    };
   } catch {
     // The user said no in the system dialog, which the native side surfaces as
     // a rejection. The import itself stands: the copies are in and recorded,
@@ -327,6 +379,7 @@ export async function importMedia(options: {
       imported,
       failed,
       assetIds,
+      foldersMade: madeFolders.size,
       cancelled,
       originalsDeleted: false,
       deleteNote: 'declined',

@@ -20,6 +20,14 @@ export type MediaItem = {
    * types; that is a change across every screen, so it is not made here.
    */
   assetId?: string;
+  /**
+   * The folders this item should go in, outermost first, when it came out of
+   * an archive that had folders in it.
+   *
+   * Only ever set by the zip import. Undefined means the destination chosen
+   * for the run, which is what everything from the gallery uses.
+   */
+  folderPath?: readonly string[];
   type: 'photo' | 'video';
   /**
    * The MediaStore mime type, e.g. image/jpeg.

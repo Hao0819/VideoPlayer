@@ -1,6 +1,7 @@
 package com.junha.mediaplayer
 
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
@@ -90,6 +91,33 @@ class ZipModule(context: ReactApplicationContext) :
     return if (extension.isEmpty()) stem else "$stem.$extension"
   }
 
+  /**
+   * A folder name out of a path segment, or null when there is nothing left.
+   *
+   * Looser than [safeName], which has to produce something a file system
+   * will accept. A folder here is a row in a table, so it keeps the name the
+   * archive gave it -- Chinese, spaces, brackets and all -- and only loses
+   * the characters that cannot be drawn and any length nobody would read.
+   */
+  private fun folderName(segment: String): String? {
+    val cleaned = segment.filter { it.code >= 0x20 }.trim().take(60)
+    return cleaned.ifBlank { null }
+  }
+
+  /** What the archive at [uri] is called, without its extension. */
+  private fun archiveName(uri: Uri): String? {
+    val display =
+        try {
+          reactApplicationContext.contentResolver
+              .query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+              ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+        } catch (e: Exception) {
+          null
+        }
+    val name = display ?: uri.lastPathSegment ?: return null
+    return folderName(name.substringBeforeLast('.', name))
+  }
+
   private fun mimeFor(extension: String): String =
       MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
           ?: if (extension in setOf("mp4", "mov", "mkv", "webm", "3gp", "avi")) {
@@ -175,6 +203,8 @@ class ZipModule(context: ReactApplicationContext) :
       target: File,
       depth: Int,
       prefix: String,
+      /** The folders this archive's contents sit under, outermost first. */
+      under: List<String>,
       tally: Tally,
       files: WritableArray,
   ) {
@@ -206,8 +236,24 @@ class ZipModule(context: ReactApplicationContext) :
           try {
             copyWithin(zip, inner, tally)
             val inside = sortName(prefix, entry.name) + "/"
+            // An archive inside an archive is a folder like any other, and
+            // whatever folders it sat in are above it.
+            //
+            // From the entry's own name, not from [name]: safeName has
+            // already replaced everything outside A-Z0-9._- with an
+            // underscore, which is right for a path on disk and wrong for a
+            // folder anyone has to read -- an archive called 精灵老婆.zip
+            // would have made a folder called ____.
+            val innerRaw =
+                entry.name.substringAfterLast('/').substringAfterLast('\\')
+            val innerUnder =
+                under +
+                    directories(entry.name) +
+                    listOfNotNull(
+                        folderName(innerRaw.substringBeforeLast('.', innerRaw)),
+                    )
             inner.inputStream().use {
-              unpack(it, target, depth + 1, inside, tally, files)
+              unpack(it, target, depth + 1, inside, innerUnder, tally, files)
             }
           } catch (e: Exception) {
             tally.failed++
@@ -236,6 +282,12 @@ class ZipModule(context: ReactApplicationContext) :
           file.putString("path", out.absolutePath)
           file.putString("name", name)
           file.putString("sortName", sortName(prefix, entry.name))
+
+          // Where it sat, as folder names. The import turns these into
+          // folders of its own; nothing here writes them as directories.
+          val where = Arguments.createArray()
+          (under + directories(entry.name)).forEach { where.pushString(it) }
+          file.putArray("folderPath", where)
           file.putString("mimeType", mimeFor(extension))
           file.putDouble("size", out.length().toDouble())
           files.pushMap(file)
@@ -249,6 +301,14 @@ class ZipModule(context: ReactApplicationContext) :
       }
     }
   }
+
+  /** The folders an entry's own name puts it in, its file name dropped. */
+  private fun directories(entryName: String): List<String> =
+      entryName
+          .replace('\\', '/')
+          .split('/')
+          .dropLast(1)
+          .mapNotNull { folderName(it) }
 
   /**
    * Pull the media out of one archive into a directory of our own choosing.
@@ -273,7 +333,8 @@ class ZipModule(context: ReactApplicationContext) :
           resolver.openInputStream(Uri.parse(uriString))
               ?: throw IOException("Nothing to read at $uriString")
 
-      input.use { unpack(it, target, 0, "", tally, files) }
+      val top = listOfNotNull(archiveName(Uri.parse(uriString)))
+      input.use { unpack(it, target, 0, "", top, tally, files) }
     } catch (e: Exception) {
       promise.reject(ERR_FAILED, e.message, e)
       return

@@ -12,6 +12,8 @@ type ExtractedFile = {
    * filed them rather than jumbled by file name alone.
    */
   sortName: string;
+  /** The folders it sat in inside the archive, outermost first. */
+  folderPath: string[];
   mimeType: string;
   size: number;
 };
@@ -68,8 +70,8 @@ export type Unpacked = {
  * Unpack the media out of shared archives, ready for the ordinary import.
  *
  * An archive inside an archive is opened as well, a few levels down. The
- * native side does that walking; everything comes back flat, so a zip of
- * zips arrives here looking exactly like a zip of videos.
+ * native side does that walking; everything comes back flat, each item
+ * carrying the folders it sat in, and the import makes those folders.
  *
  * The files come out as file:// items with a real size, so the import copies
  * them into storage, names them from the mime type, thumbnails them and
@@ -124,9 +126,13 @@ export async function unpackArchives(
       const ordered = [...result.files].sort((a, b) =>
         compareNatural(a.sortName, b.sortName),
       );
-      for (const file of ordered) {
+      const under = collapseWrapper(ordered.map(file => file.folderPath));
+      for (let f = 0; f < ordered.length; f++) {
+        const file = ordered[f];
+        if (file === undefined) continue;
         items.push({
           uri: `file://${file.path}`,
+          folderPath: under[f],
           type: file.mimeType.startsWith('video/') ? 'video' : 'photo',
           mimeType: file.mimeType,
           filename: file.name,
@@ -143,6 +149,34 @@ export async function unpackArchives(
   }
 
   return { items, skipped, failed, outOfSpace, dir: UNPACK_DIR };
+}
+
+/**
+ * Drop the outer folders that hold nothing but one other folder.
+ *
+ * An archive is a folder, so 589.zip becomes a folder called 589 -- but
+ * 589.zip holding a single directory also called 589 would become 589 inside
+ * 589, and a zip whose only content is another zip would become two folders
+ * deep before anything is in them. Neither is a thing anybody filed; they are
+ * how an archive gets made. Every unpacking tool drops them.
+ *
+ * Only while every path shares its first two names, so this stops the moment
+ * a level actually holds more than one thing. A flat archive, whose paths are
+ * one name long, is left alone: that one name is the archive itself, which is
+ * the folder the user is getting.
+ */
+function collapseWrapper(paths: readonly string[][]): string[][] {
+  let out = paths.map(path => [...path]);
+  while (out.length > 0) {
+    const first = out[0];
+    if (first === undefined || first.length < 2) break;
+    const shared = out.every(
+      path => path.length >= 2 && path[0] === first[0] && path[1] === first[1],
+    );
+    if (!shared) break;
+    out = out.map(path => path.slice(1));
+  }
+  return out;
 }
 
 /** Throw away what was unpacked, once the import has copied it. */

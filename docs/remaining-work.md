@@ -643,9 +643,44 @@ filled later:
 
 **Not checked:** any of it on the phone.
 
-### Still flat: folders inside a zip
+### Folders inside a zip become folders in the library
 
-A zip holding folders, or holding zips holding folders, still imports as one
-flat batch into one destination. The structure is kept only in the order,
-through `sortName`. Turning each folder in an archive into a folder in the
-library has not been done and was not asked for yet.
+Done. Each entry comes back carrying `folderPath`, the folders it sat in,
+and the import makes or finds each one under the destination. An archive is
+itself a folder, named from its display name without the extension, and an
+archive inside an archive is a folder under whatever folders held it.
+
+Folders are made the first time something needs one, not up front, so an
+archive that turns out to hold nothing readable leaves none behind. A name
+that already exists directly under the same parent is reused, so importing
+the same archive twice adds to what it made the first time rather than
+building a second set beside it. Matched on the exact name, since two
+folders a person made and called nearly the same thing are two folders.
+
+An inner archive's folder name comes from the raw entry name, not from
+`safeName`: that has already replaced everything outside A-Z0-9._- with an
+underscore, which is right for a path on disk and would have turned
+精灵老婆.zip into a folder called `____`.
+
+#### Wrapper levels are dropped
+
+589.zip holding a directory also called 589 would be 589 inside 589, and a
+zip whose only content is another zip would be two folders deep before
+anything is in them. Neither is a thing anybody filed; they are how an
+archive gets made. The collapse runs while every path shares its first two
+names, so it stops the moment a level holds more than one thing. Run against
+the real shapes:
+
+    589.zip, flat                     589                  -> 589
+    589.zip > 589/                    589 / 589            -> 589
+    kakao.zip > 精灵老婆/              kakao / 精灵老婆      -> 精灵老婆
+    outer.zip > inner.zip > a/, b/    outer / inner / a,b  -> inner / a,b
+    one zip > three episodes          剧 / 第1,2,3集        unchanged
+    root files and a folder           x and x / 附录        unchanged
+
+The import screen stops offering "put these in a folder" when a run made
+folders: the archive has filed itself, and putting the lot in one folder is
+exactly the undoing of that.
+
+**Not checked:** any of it on the phone. Only the collapse was run for real;
+the Kotlin that builds the paths is compile-checked and no more.

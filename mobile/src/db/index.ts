@@ -25,6 +25,7 @@ export {
 
 export {
   createFolder,
+  findFolderByName,
   renameFolder,
   setFolderCover,
   setFolderPrivate,

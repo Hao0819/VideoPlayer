@@ -127,6 +127,7 @@ export function ImportingScreen({ route, navigation }: Props) {
         setOutcome({
           imported: 0,
           assetIds: [],
+          foldersMade: 0,
           failed: 0,
           cancelled: false,
           originalsDeleted: false,
@@ -152,6 +153,7 @@ export function ImportingScreen({ route, navigation }: Props) {
           setOutcome({
             imported: 0,
             assetIds: [],
+            foldersMade: 0,
             failed: 0,
             cancelled: true,
             originalsDeleted: false,
@@ -204,6 +206,7 @@ export function ImportingScreen({ route, navigation }: Props) {
           setOutcome({
             imported: 0,
             assetIds: [],
+            foldersMade: 0,
             failed: 0,
             cancelled: false,
             originalsDeleted: false,
@@ -234,6 +237,7 @@ export function ImportingScreen({ route, navigation }: Props) {
         setOutcome({
           imported: 0,
           assetIds: [],
+          foldersMade: 0,
           failed: shared.length,
           cancelled: false,
           originalsDeleted: false,
@@ -408,7 +412,14 @@ export function ImportingScreen({ route, navigation }: Props) {
         It is the ordinary move sheet, so "a new folder" is already one of the
         answers, and so is copying rather than moving.
       */}
-      {outcome !== null && outcome.assetIds.length > 0 ? (
+      {/*
+        Not offered when the run made folders: an archive with folders in it
+        has filed itself already, and putting the lot in one folder is
+        exactly the undoing of that.
+      */}
+      {outcome !== null &&
+      outcome.assetIds.length > 0 &&
+      outcome.foldersMade === 0 ? (
         <Pressable
           onPress={() =>
             navigation.navigate('MoveTo', {

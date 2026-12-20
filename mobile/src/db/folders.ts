@@ -61,6 +61,29 @@ export async function createFolder(input: {
  * below would walk it in a circle. The check walks up from the destination:
  * if this folder is anywhere above it, the move is the cycle.
  */
+/**
+ * The folder of this name directly inside [parentId], if there is one.
+ *
+ * So that importing the same archive twice adds to the folders it made the
+ * first time instead of building a second set beside them. Matched on the
+ * exact name: two folders a person made and called nearly the same thing are
+ * two folders, and an import is in no position to decide otherwise.
+ */
+export async function findFolderByName(
+  parentId: string | null,
+  name: string,
+): Promise<Folder | null> {
+  const db = await getDatabase();
+  const result = await db.execute(
+    `SELECT * FROM folders
+      WHERE name = ? AND parent_id IS ${parentId === null ? 'NULL' : '?'}
+      LIMIT 1`,
+    parentId === null ? [name] : [name, parentId],
+  );
+  const row = result.rows[0];
+  return row === undefined ? null : toFolder(row);
+}
+
 export async function setFolderParent(
   id: string,
   parentId: string | null,
