@@ -19,7 +19,18 @@ export type RootStackParamList = {
   Tabs: NavigatorScreenParams<TabParamList>;
 
   /** 3 Folder contents, multi-select */
-  Folder: { folderId: string; name: string; locked?: boolean };
+  Folder: {
+    folderId: string;
+    name: string;
+    locked?: boolean;
+    /**
+     * Opens straight into choosing a cover. The cover is picked from what
+     * is inside, so that choice cannot be made from the library -- but the
+     * library can at least put the user in front of the grid rather than
+     * leaving them to find the menu again once they are in.
+     */
+    chooseCover?: boolean;
+  };
   /** 9 Private folder unlock; replaces itself with Folder once passed */
   /**
    * 7 Video playback.
@@ -89,14 +100,14 @@ export type RootStackParamList = {
    * fromFolderId is the folder the items are leaving, so that one is not
    * offered as a destination.
    *
-   * moveFolderId moves a folder instead of assets: assetIds is then empty,
-   * and neither that folder nor anything inside it is offered, since a
-   * folder cannot be put inside itself.
+   * moveFolderIds moves folders instead of assets: assetIds is then empty,
+   * and none of them, nor anything inside them, is offered -- a folder
+   * cannot be put inside itself.
    */
   MoveTo: {
     assetIds: string[];
     fromFolderId: string;
-    moveFolderId?: string;
+    moveFolderIds?: string[];
   };
 };
 

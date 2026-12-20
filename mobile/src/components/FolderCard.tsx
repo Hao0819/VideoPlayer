@@ -40,13 +40,30 @@ export function FolderCard({
   countLabel,
   lockedLabel,
   pinnedLabel,
+  menuLabel,
   onPress,
+  onLongPress,
+  onMenu,
+  selecting = false,
+  selected = false,
 }: {
   folder: Folder;
   countLabel: string;
   lockedLabel: string;
   pinnedLabel: string;
+  /** Names the three-dot button for a screen reader. */
+  menuLabel?: string;
   onPress: () => void;
+  onLongPress?: () => void;
+  /**
+   * Opens the folder's own menu from here. Left out for a card that has no
+   * menu -- Uncategorised, which is a view of what is filed nowhere rather
+   * than a folder that can be renamed or deleted.
+   */
+  onMenu?: () => void;
+  /** Several cards are being picked; the menu steps aside for the tick. */
+  selecting?: boolean;
+  selected?: boolean;
 }) {
   const slots = Array.from(
     { length: COVER_SLOTS },
@@ -56,8 +73,14 @@ export function FolderCard({
   return (
     <Pressable
       onPress={onPress}
+      onLongPress={onLongPress}
       accessibilityRole="button"
-      style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
+      accessibilityState={selecting ? { selected } : undefined}
+      style={({ pressed }) => [
+        styles.card,
+        pressed && styles.pressed,
+        selected && styles.selectedCard,
+      ]}>
       <View style={styles.cover}>
         {folder.hasCover && folder.coverUris[0] !== undefined ? (
           <Image
@@ -95,18 +118,50 @@ export function FolderCard({
           at the top of the list; the badge is there to say that this is why,
           rather than leaving the order looking arbitrary.
         */}
-        {folder.pinned ? (
+        {folder.pinned && !selecting ? (
           <View style={styles.pin} accessibilityLabel={pinnedLabel} accessible>
             <Text style={styles.pinMark}>{'\u2605'}</Text>
+          </View>
+        ) : null}
+
+        {/*
+          While picking, every card says whether it is in: an empty ring is
+          as much a part of the answer as a tick, and a card with nothing on
+          it would read as one that cannot be picked.
+        */}
+        {selecting ? (
+          <View style={[styles.tick, selected && styles.tickOn]}>
+            {selected ? <Text style={styles.tickMark}>{'\u2713'}</Text> : null}
           </View>
         ) : null}
       </View>
 
       <View style={styles.body}>
-        <Text style={styles.name} numberOfLines={1}>
-          {folder.name}
-        </Text>
-        <Text style={styles.count}>{countLabel}</Text>
+        <View style={styles.text}>
+          <Text style={styles.name} numberOfLines={1}>
+            {folder.name}
+          </Text>
+          <Text style={styles.count}>{countLabel}</Text>
+        </View>
+
+        {/*
+          Renaming, pinning, the cover and deleting are all reachable from
+          here, so the folder no longer has to be opened and left again to
+          do something to it.
+
+          Its own Pressable inside the card's: a tap on the dots must not
+          also open the folder, which is what the card around it does.
+        */}
+        {onMenu !== undefined && !selecting ? (
+          <Pressable
+            onPress={onMenu}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={menuLabel}
+            style={({ pressed }) => [styles.menu, pressed && styles.pressed]}>
+            <Text style={styles.menuMark}>{'\u22EF'}</Text>
+          </Pressable>
+        ) : null}
       </View>
     </Pressable>
   );
@@ -142,6 +197,44 @@ const styles = StyleSheet.create({
   slotImage: {
     width: '100%',
     height: '100%',
+  },
+  selectedCard: {
+    borderWidth: 2,
+    borderColor: colors.accent,
+  },
+  tick: {
+    position: 'absolute',
+    top: spacing.sm,
+    left: spacing.sm,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+    backgroundColor: 'rgba(14,16,20,0.55)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tickOn: {
+    backgroundColor: colors.accent,
+    borderColor: colors.accent,
+  },
+  tickMark: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  menu: {
+    width: 32,
+    height: 32,
+    marginLeft: spacing.xs,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  menuMark: {
+    color: colors.textSecondary,
+    fontSize: 20,
+    lineHeight: 22,
   },
   pin: {
     position: 'absolute',
@@ -188,8 +281,16 @@ const styles = StyleSheet.create({
     borderColor: colors.textPrimary,
   },
   body: {
+    flexDirection: 'row',
+    alignItems: 'center',
     padding: spacing.md,
     paddingTop: 10,
+  },
+  // The name and count take what is left once the dots have their width,
+  // so a long name is cut rather than pushing the button off the card.
+  text: {
+    flex: 1,
+    minWidth: 0,
   },
   name: {
     color: colors.textPrimary,

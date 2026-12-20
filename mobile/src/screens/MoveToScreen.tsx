@@ -47,7 +47,22 @@ type Props = NativeStackScreenProps<RootStackParamList, 'MoveTo'>;
  */
 export function MoveToScreen({ route, navigation }: Props) {
   const insets = useSafeAreaInsets();
-  const { assetIds, fromFolderId, moveFolderId } = route.params;
+  const { assetIds, fromFolderId, moveFolderIds } = route.params;
+
+  /**
+   * The folders being moved, as a set for the lookups below.
+   *
+   * useMemo on the array's identity: a new array arrives with every render
+   * of the screen that navigated here, and rebuilding the set each time
+   * would restart the load effect that depends on it.
+   */
+  const moving = useMemo(
+    () => new Set(moveFolderIds ?? []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [(moveFolderIds ?? []).join(',')],
+  );
+  /** Whether this is a folder move at all, as opposed to moving items. */
+  const movingFolders = moving.size > 0;
   const { t } = useI18n();
 
   const [folders, setFolders] = useState<readonly FolderPath[]>([]);
@@ -82,7 +97,7 @@ export function MoveToScreen({ route, navigation }: Props) {
         .then(next => {
           if (cancelled) return;
           setMovingName(
-            next.find(folder => folder.id === moveFolderId)?.name ?? '',
+            next.find(folder => moving.has(folder.id))?.name ?? '',
           );
 
           // A folder cannot be moved into itself or into anything inside
@@ -98,7 +113,7 @@ export function MoveToScreen({ route, navigation }: Props) {
               at !== undefined;
               at = parents.get(at)
             ) {
-              if (at === moveFolderId) return true;
+              if (moving.has(at)) return true;
             }
             return false;
           };
@@ -106,9 +121,7 @@ export function MoveToScreen({ route, navigation }: Props) {
           const shown = next.filter(folder => {
             // Where the items already are, or the folder already is.
             if (folder.id === fromFolderId) return false;
-            if (moveFolderId !== undefined && underMoved(folder.id)) {
-              return false;
-            }
+            if (movingFolders && underMoved(folder.id)) return false;
             return true;
           });
           setFolders(shown);
@@ -137,7 +150,7 @@ export function MoveToScreen({ route, navigation }: Props) {
       return () => {
         cancelled = true;
       };
-    }, [fromFolderId, moveFolderId]),
+    }, [fromFolderId, moving, movingFolders]),
   );
 
   /**
@@ -169,20 +182,28 @@ export function MoveToScreen({ route, navigation }: Props) {
     (folderId: string | null, name: string) => {
       if (busy) return;
       setFailed(false);
-      if (moveFolderId === undefined) {
+      if (!movingFolders) {
         setPending({ id: folderId, name });
         return;
       }
-      // A folder goes straight away: there is no copy to choose between.
+      // Folders go straight away: there is no copy to choose between.
+      //
+      // One after another rather than all at once. Each move checks that it
+      // is not making a cycle, and that check reads the tree the one before
+      // it has just changed.
       setBusy(true);
-      setFolderParent(moveFolderId, folderId)
+      (async () => {
+        for (const id of moving) {
+          await setFolderParent(id, folderId);
+        }
+      })()
         .then(() => navigation.goBack())
         .catch(() => {
           setFailed(true);
           setBusy(false);
         });
     },
-    [busy, moveFolderId, navigation],
+    [busy, moving, movingFolders, navigation],
   );
 
   /**
@@ -227,14 +248,16 @@ export function MoveToScreen({ route, navigation }: Props) {
         { paddingBottom: insets.bottom + spacing.xl },
       ]}>
       <Text style={styles.title}>
-        {moveFolderId === undefined
+        {!movingFolders
           ? t('moveTo.title')
           : t('moveTo.folderTitle')}
       </Text>
       <Text style={styles.subtitle}>
-        {moveFolderId === undefined
+        {!movingFolders
           ? t('moveTo.subtitle', { count: String(assetIds.length) })
-          : t('moveTo.folderSubtitle', { name: movingName })}
+          : moving.size === 1
+            ? t('moveTo.folderSubtitle', { name: movingName })
+            : t('moveTo.foldersSubtitle', { count: String(moving.size) })}
       </Text>
 
       {/*
@@ -271,12 +294,12 @@ export function MoveToScreen({ route, navigation }: Props) {
       */}
       {!loading &&
       query.trim() === '' &&
-      (moveFolderId !== undefined || fromFolderId !== UNCATEGORISED_ID) ? (
+      (movingFolders || fromFolderId !== UNCATEGORISED_ID) ? (
         <Pressable
           onPress={() =>
             moveTo(
               null,
-              moveFolderId === undefined
+              !movingFolders
                 ? t('library.uncategorised')
                 : t('moveTo.top'),
             )
@@ -285,7 +308,7 @@ export function MoveToScreen({ route, navigation }: Props) {
           style={styles.row}
           accessibilityRole="button">
           <Text style={styles.rowLabel}>
-            {moveFolderId === undefined
+            {!movingFolders
               ? t('library.uncategorised')
               : t('moveTo.top')}
           </Text>
@@ -326,7 +349,7 @@ export function MoveToScreen({ route, navigation }: Props) {
           // rather than asking, so offering the new folder would move the
           // folder into it without the user having said to.
           awaitingNew.current =
-            moveFolderId === undefined
+            !movingFolders
               ? new Set(folders.map(folder => folder.id))
               : null;
           navigation.navigate('NewFolder');

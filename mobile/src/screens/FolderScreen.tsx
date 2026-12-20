@@ -76,7 +76,9 @@ export function FolderScreen({ route, navigation }: Props) {
   const [photoCount, setPhotoCount] = useState(0);
   const [failed, setFailed] = useState(false);
   const [note, setNote] = useState<string | null>(null);
-  const [choosingCover, setChoosingCover] = useState(false);
+  const [choosingCover, setChoosingCover] = useState(
+    route.params.chooseCover === true,
+  );
   const [reversed, setReversedState] = useState(false);
   const [isPrivate, setIsPrivate] = useState(route.params.locked === true);
   /**
@@ -629,7 +631,7 @@ export function FolderScreen({ route, navigation }: Props) {
           navigation.navigate('MoveTo', {
             assetIds: [],
             fromFolderId: folderId,
-            moveFolderId: folderId,
+            moveFolderIds: [folderId],
           });
         },
       },

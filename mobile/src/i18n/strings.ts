@@ -45,7 +45,11 @@ const en = {
   'library.folderCountNested': '{folders} folders \u00b7 {items}',
   'library.uncategorised': 'Uncategorised',
   'library.pinnedFolder': 'Pinned to the top',
+  'library.folderMenu': 'Folder options',
+  'library.pickedCount': '{count} picked',
+  'library.moveFolders': 'Move',
   'library.lockedFolder': 'Private folder',
+  'library.actionFailed': 'That did not go through',
   'library.lockedTitle': 'Locked folder',
   'library.lockUncheckable':
     'This phone has no fingerprint and no screen lock, so there is nothing to check you against. Open it and take its lock off from the menu inside.',
@@ -81,6 +85,7 @@ const en = {
   // 4 Move to folder
   'moveTo.title': 'Move to folder',
   'moveTo.folderTitle': 'Move folder',
+  'moveTo.foldersSubtitle': 'Choose where these {count} folders go.',
   'moveTo.folderSubtitle': 'Choose where \u201C{name}\u201D goes.',
   'moveTo.top': 'Top level',
   'moveTo.moveFolderHere': 'Move here',
@@ -365,7 +370,11 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'library.folderCountNested': '{folders} 个文件夹 \u00b7 {items}',
   'library.uncategorised': '未分类',
   'library.pinnedFolder': '已置顶',
+  'library.folderMenu': '文件夹操作',
+  'library.pickedCount': '已选 {count} 个',
+  'library.moveFolders': '移动',
   'library.lockedFolder': '私密文件夹',
+  'library.actionFailed': '这一步没有成功',
   'library.lockedTitle': '已加锁的文件夹',
   'library.lockUncheckable':
     '这台手机没有指纹,也没有锁屏密码,没有东西可以用来验证你的身份。可以直接打开,然后在里面的菜单取消加锁。',
@@ -397,6 +406,7 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
 
   'moveTo.title': '移动到文件夹',
   'moveTo.folderTitle': '移动文件夹',
+  'moveTo.foldersSubtitle': '选这 {count} 个文件夹要放到哪里。',
   'moveTo.folderSubtitle': '选择「{name}」要放到哪里。',
   'moveTo.top': '最上层',
   'moveTo.moveFolderHere': '移到这里',
