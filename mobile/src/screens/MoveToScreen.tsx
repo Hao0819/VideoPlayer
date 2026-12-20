@@ -35,11 +35,19 @@ type Props = NativeStackScreenProps<RootStackParamList, 'MoveTo'>;
  * because copying one would have to mean copying everything in it, and that
  * is not what anyone filing a folder is asking for.
  *
- * Every folder is listed at once, each by its full path rather than its
- * name, instead of making the list something to walk down a level at a time.
- * Two folders called "Season 1" under different parents are the same word
- * twice, and a destination three levels down would otherwise be three taps
- * away from a sheet whose whole job is one tap.
+ * One level at a time, as a folder tree is read. Listing every folder at
+ * once by its full path put "kakao" and its eleven children on the screen
+ * as twelve rows of nearly the same words, and a library of a few hundred
+ * folders is not a list anybody finds anything in.
+ *
+ * A row with folders inside it opens; a row with none is the destination.
+ * The folder being stood in is chosen from the row at the top of its own
+ * level, so putting something in "kakao" itself and putting it in one of
+ * kakao's folders are the same two taps rather than two different ideas.
+ *
+ * Search is the way past the walk: it matches full paths across the whole
+ * tree and its results are picked directly, so a folder whose name is known
+ * is still one word away rather than three levels down.
  *
  * Creating a folder here reuses the NewFolder sheet rather than growing a
  * second name field. This screen re-reads its list whenever it regains focus,
@@ -82,10 +90,49 @@ export function MoveToScreen({ route, navigation }: Props) {
   const matching = useMemo(() => {
     const needle = query.trim().toLowerCase();
     if (needle === '') return folders;
-    return folders.filter(folder =>
-      folder.path.toLowerCase().includes(needle),
+    return folders.filter(
+      folder =>
+        folder.id !== fromFolderId &&
+        folder.path.toLowerCase().includes(needle),
     );
-  }, [folders, query]);
+  }, [folders, query, fromFolderId]);
+  /**
+   * The folder being stood in, or null for the top level.
+   *
+   * Only ever set to something in `folders`, so a level cannot outlive
+   * the folder it belongs to.
+   */
+  const [at, setAt] = useState<string | null>(null);
+
+  const here = useMemo(
+    () => (at === null ? undefined : folders.find(folder => folder.id === at)),
+    [at, folders],
+  );
+
+  /** The folders directly inside the level being stood in. */
+  const children = useMemo(
+    () => folders.filter(folder => (folder.parentId ?? null) === at),
+    [folders, at],
+  );
+
+  /** Whether a folder has anything to open into. */
+  const hasChildren = useCallback(
+    (id: string) => folders.some(folder => folder.parentId === id),
+    [folders],
+  );
+
+  /**
+   * Whether a folder can be the destination.
+   *
+   * Where the items already are cannot: it is still listed, because the
+   * way to its subfolders runs through it, but choosing it would be a move
+   * to where they already sit.
+   */
+  const canChoose = useCallback(
+    (id: string) => id !== fromFolderId,
+    [fromFolderId],
+  );
+
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -109,21 +156,26 @@ export function MoveToScreen({ route, navigation }: Props) {
           );
           const underMoved = (id: string): boolean => {
             for (
-              let at: string | undefined = id;
-              at !== undefined;
-              at = parents.get(at)
+              let step: string | undefined = id;
+              step !== undefined;
+              step = parents.get(step)
             ) {
-              if (moving.has(at)) return true;
+              if (moving.has(step)) return true;
             }
             return false;
           };
 
-          const shown = next.filter(folder => {
-            // Where the items already are, or the folder already is.
-            if (folder.id === fromFolderId) return false;
-            if (movingFolders && underMoved(folder.id)) return false;
-            return true;
-          });
+          // Only what cannot be walked through at all is dropped: a
+          // folder being moved, and everything inside it, since putting a
+          // folder inside itself cuts the branch off from the top level.
+          //
+          // Where the items already are is NOT dropped. It cannot be the
+          // destination, but it can be on the way to one -- dropping
+          // "kakao" when the items are already in kakao took every folder
+          // inside kakao off the screen with it.
+          const shown = next.filter(
+            folder => !(movingFolders && underMoved(folder.id)),
+          );
           setFolders(shown);
           setLoading(false);
 
@@ -150,7 +202,7 @@ export function MoveToScreen({ route, navigation }: Props) {
       return () => {
         cancelled = true;
       };
-    }, [fromFolderId, moving, movingFolders]),
+    }, [moving, movingFolders]),
   );
 
   /**
@@ -285,48 +337,119 @@ export function MoveToScreen({ route, navigation }: Props) {
         </View>
       ) : null}
 
-      {/*
-        Out of every folder. For items that is Uncategorised, which is where
-        an asset with no folder lives; for a folder it is the top level of
-        the library. Both are "folder_id is null", and they are the same
-        choice -- but calling a folder "Uncategorised" would be wrong, since
-        a folder is never in that bucket.
-      */}
-      {!loading &&
-      query.trim() === '' &&
-      (movingFolders || fromFolderId !== UNCATEGORISED_ID) ? (
-        <Pressable
-          onPress={() =>
-            moveTo(
-              null,
-              !movingFolders
-                ? t('library.uncategorised')
-                : t('moveTo.top'),
-            )
-          }
-          disabled={busy}
-          style={styles.row}
-          accessibilityRole="button">
-          <Text style={styles.rowLabel}>
-            {!movingFolders
-              ? t('library.uncategorised')
-              : t('moveTo.top')}
-          </Text>
-        </Pressable>
-      ) : null}
+      {/* Searching looks through the whole tree, so the level steps aside. */}
+      {!loading && query.trim() !== ''
+        ? matching.map(folder => (
+            <Pressable
+              key={folder.id}
+              onPress={() => moveTo(folder.id, folder.path)}
+              disabled={busy}
+              style={styles.row}
+              accessibilityRole="button">
+              <Text style={styles.rowLabel} numberOfLines={1}>
+                {folder.path}
+              </Text>
+            </Pressable>
+          ))
+        : null}
 
-      {matching.map(folder => (
-        <Pressable
-          key={folder.id}
-          onPress={() => moveTo(folder.id, folder.path)}
-          disabled={busy}
-          style={styles.row}
-          accessibilityRole="button">
-          <Text style={styles.rowLabel} numberOfLines={1}>
-            {folder.path}
-          </Text>
-        </Pressable>
-      ))}
+      {!loading && query.trim() === '' ? (
+        <>
+          {/* Back up a level, named so it says what is being left. */}
+          {here !== undefined ? (
+            <Pressable
+              onPress={() => setAt(here.parentId ?? null)}
+              disabled={busy}
+              style={styles.row}
+              accessibilityRole="button">
+              <Text style={styles.up} numberOfLines={1}>
+                {'\u2039  ' + here.path}
+              </Text>
+            </Pressable>
+          ) : null}
+
+          {/*
+            Choosing the level being stood in.
+
+            At the top that is out of every folder: for items,
+            Uncategorised, where an asset with no folder lives; for a
+            folder, the top level of the library. Both are "folder_id is
+            null" and the same choice -- but calling a folder
+            "Uncategorised" would be wrong, since a folder is never in
+            that bucket.
+
+            Inside a folder it is that folder, which is how something goes
+            into "kakao" rather than into one of kakao's folders.
+          */}
+          {here === undefined ? (
+            movingFolders || fromFolderId !== UNCATEGORISED_ID ? (
+              <Pressable
+                onPress={() =>
+                  moveTo(
+                    null,
+                    !movingFolders
+                      ? t('library.uncategorised')
+                      : t('moveTo.top'),
+                  )
+                }
+                disabled={busy}
+                style={[styles.row, styles.hereRow]}
+                accessibilityRole="button">
+                <Text style={styles.hereLabel}>
+                  {!movingFolders
+                    ? t('library.uncategorised')
+                    : t('moveTo.top')}
+                </Text>
+              </Pressable>
+            ) : null
+          ) : canChoose(here.id) ? (
+            <Pressable
+              onPress={() => moveTo(here.id, here.path)}
+              disabled={busy}
+              style={[styles.row, styles.hereRow]}
+              accessibilityRole="button">
+              <Text style={styles.hereLabel} numberOfLines={1}>
+                {t('moveTo.putHere', { name: here.name })}
+              </Text>
+            </Pressable>
+          ) : (
+            <Text style={styles.already}>
+              {t('moveTo.alreadyHere', { name: here.name })}
+            </Text>
+          )}
+
+          {children.map(folder => {
+            const open = hasChildren(folder.id);
+            return (
+              <Pressable
+                key={folder.id}
+                // A folder with folders inside it opens; one with none is
+                // the destination. Either way the tap does the only thing
+                // that folder can do next.
+                onPress={() =>
+                  open ? setAt(folder.id) : moveTo(folder.id, folder.path)
+                }
+                disabled={busy || (!open && !canChoose(folder.id))}
+                style={styles.row}
+                accessibilityRole="button">
+                <Text
+                  style={[
+                    styles.rowLabel,
+                    !open && !canChoose(folder.id) && styles.rowMuted,
+                  ]}
+                  numberOfLines={1}>
+                  {folder.name}
+                </Text>
+                {open ? <Text style={styles.chevron}>{'\u203A'}</Text> : null}
+              </Pressable>
+            );
+          })}
+
+          {children.length === 0 && here !== undefined ? (
+            <Text style={styles.empty}>{t('moveTo.noSubfolders')}</Text>
+          ) : null}
+        </>
+      ) : null}
 
       {!loading && matching.length === 0 && query.trim() !== '' ? (
         <Text style={styles.empty}>
@@ -352,7 +475,15 @@ export function MoveToScreen({ route, navigation }: Props) {
             !movingFolders
               ? new Set(folders.map(folder => folder.id))
               : null;
-          navigation.navigate('NewFolder');
+          // Made inside the level being stood in, not at the top. Walking
+          // into kakao and then making a folder means making one in kakao;
+          // dropping it at the top would undo the walk.
+          navigation.navigate(
+            'NewFolder',
+            here === undefined
+              ? undefined
+              : { parentId: here.id, parentName: here.name },
+          );
         }}
         disabled={busy}
         style={styles.row}
@@ -422,11 +553,40 @@ const styles = StyleSheet.create({
   },
   row: {
     minHeight: 52,
-    justifyContent: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     borderBottomWidth: 1,
     borderBottomColor: '#1E2229',
   },
+  up: {
+    color: colors.textSecondary,
+    fontSize: fontSize.label,
+  },
+  hereRow: {
+    borderBottomColor: colors.accent,
+  },
+  hereLabel: {
+    flex: 1,
+    color: colors.accent,
+    fontSize: fontSize.body,
+    fontWeight: '600',
+  },
+  already: {
+    paddingVertical: spacing.sm,
+    color: colors.textSecondary,
+    fontSize: fontSize.label,
+  },
+  chevron: {
+    marginLeft: spacing.sm,
+    color: colors.textSecondary,
+    fontSize: 22,
+  },
+  rowMuted: {
+    color: colors.textSecondary,
+  },
   rowLabel: {
+    flex: 1,
     color: colors.textPrimary,
     fontSize: fontSize.body,
   },

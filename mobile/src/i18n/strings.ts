@@ -94,6 +94,9 @@ const en = {
   'moveTo.newFolder': '+ New folder',
   'moveTo.moveHere': 'Move here',
   'moveTo.copyHere': 'Copy here',
+  'moveTo.putHere': 'Put it in \u201C{name}\u201D',
+  'moveTo.alreadyHere': 'Already in \u201C{name}\u201D.',
+  'moveTo.noSubfolders': 'No folders inside this one.',
   'moveTo.search': 'Search folders',
   'moveTo.noMatch': 'No folder matches \u201C{query}\u201D.',
   'moveTo.noFolders': 'No folders yet. Create one to move these into.',
@@ -138,6 +141,10 @@ const en = {
   'folder.rename': 'Rename folder',
   'folder.renameConfirm': 'Rename',
   'folder.renameFailed': 'Could not rename the folder.',
+  'folder.whereIs': 'Where this folder is',
+  'folder.whereIsBody':
+    'In the library: {path}\n\nA folder here is a label, not a directory. Every file the app holds sits together in one directory, whichever folder it is filed under:\n\n{dir}\n\nThat is the app\u2019s private storage. No other app and no file manager can open it; moving a file between folders changes only its label, and never moves anything on disk. To get a file out, use "Export to gallery".',
+  'folder.whereIsFailed': 'Could not work out where this folder is.',
   'folder.deleteFolder': 'Delete folder',
   'folder.deleteFolderTitle': 'Delete "{name}"?',
   'folder.deleteFolderBody':
@@ -416,6 +423,9 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'moveTo.newFolder': '+ 新建文件夹',
   'moveTo.moveHere': '移动到这里',
   'moveTo.copyHere': '复制到这里',
+  'moveTo.putHere': '放进「{name}」',
+  'moveTo.alreadyHere': '已经在「{name}」里了。',
+  'moveTo.noSubfolders': '这个文件夹里没有别的文件夹。',
   'moveTo.search': '搜索文件夹',
   'moveTo.noMatch': '没有文件夹匹配「{query}」。',
   'moveTo.noFolders': '还没有文件夹。先建一个,再把这些移进去。',
@@ -458,6 +468,10 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'folder.rename': '重命名文件夹',
   'folder.renameConfirm': '重命名',
   'folder.renameFailed': '重命名失败。',
+  'folder.whereIs': '存放位置',
+  'folder.whereIsBody':
+    '在资源库里:{path}\n\n这里的文件夹只是一个标签,不是磁盘上的目录。App 里所有文件都放在同一个目录下,不管它被分到哪个文件夹:\n\n{dir}\n\n这是本 App 的私有目录,其他 App 和文件管理器都打不开。把文件在文件夹之间移动,改的只是它的标签,磁盘上什么都没动。要把文件取出来,请用「导出到相册」。',
+  'folder.whereIsFailed': '查不到这个文件夹的位置。',
   'folder.deleteFolder': '删除文件夹',
   'folder.deleteFolderTitle': '删除「{name}」?',
   'folder.deleteFolderBody':

@@ -20,12 +20,14 @@ import { ActionSheet, type SheetAction } from '../components/ActionSheet';
 import { ThumbnailGrid } from '../components/ThumbnailGrid';
 import { FolderCard, folderCountLabel } from '../components/FolderCard';
 import { NoticeCard } from '../components/NoticeCard';
+import { MEDIA_DIR } from '../services/importMedia';
 import { useFolderUnlock } from '../hooks/useFolderUnlock';
 import { useI18n } from '../i18n/I18nProvider';
 import { isComicOn, setComicOn } from '../services/playbackPrefs';
 import {
   deleteFolder,
   getFolder,
+  listFolderTree,
   renameFolder,
   setFolderCover,
   setFolderPinned,
@@ -90,6 +92,8 @@ export function FolderScreen({ route, navigation }: Props) {
    * database says.
    */
   const [pinned, setPinned] = useState(false);
+  /** The "where is this folder" card, when it is up. */
+  const [whereIs, setWhereIs] = useState<string | null>(null);
   const [lockable, setLockable] = useState<LockStatus | null>(null);
   const [busy, setBusy] = useState(false);
   // True until the folder has been read once. Without it the grid's empty
@@ -650,6 +654,26 @@ export function FolderScreen({ route, navigation }: Props) {
     );
 
     folderActions.push({
+      label: t('folder.whereIs'),
+      onPress: () => {
+        setMenuOpen(false);
+        // The library path is this folder's names joined up, which the
+        // tree already works out; walking parents here would repeat it.
+        listFolderTree()
+          .then(tree => {
+            const here = tree.find(entry => entry.id === folderId);
+            setWhereIs(
+              t('folder.whereIsBody', {
+                path: here?.path ?? name,
+                dir: MEDIA_DIR,
+              }),
+            );
+          })
+          .catch(() => setNote(t('folder.whereIsFailed')));
+      },
+    });
+
+    folderActions.push({
       label: t('folder.deleteFolder'),
       tone: 'danger',
       onPress: () => {
@@ -685,6 +709,18 @@ export function FolderScreen({ route, navigation }: Props) {
           {row.length === 1 ? <View style={styles.childFiller} /> : null}
         </View>
       ))}
+
+      {whereIs !== null ? (
+        <Pressable
+          style={styles.whereCard}
+          onPress={() => setWhereIs(null)}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.done')}>
+          <Text style={styles.whereText} selectable>
+            {whereIs}
+          </Text>
+        </Pressable>
+      ) : null}
 
       {lockNotice !== null ? (
         <NoticeCard
@@ -890,6 +926,19 @@ const styles = StyleSheet.create({
   },
   header: {
     paddingBottom: spacing.md,
+  },
+  whereCard: {
+    marginHorizontal: 20,
+    marginBottom: spacing.md,
+    paddingVertical: spacing.md,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    backgroundColor: colors.card,
+  },
+  whereText: {
+    color: colors.textSecondary,
+    fontSize: fontSize.label,
+    lineHeight: 20,
   },
   childRow: {
     flexDirection: 'row',

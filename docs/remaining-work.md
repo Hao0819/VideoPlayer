@@ -908,3 +908,35 @@ Checked the migration from a populated v5 and on a fresh install.
 
 **Still not fixed:** decoding the page itself. That is the remaining wait,
 and a debug build is its worst case.
+
+### Where a folder is, and walking the move sheet (2026-12-21)
+
+**"Where this folder is"** had to start by saying what a folder is not. A
+folder here is a row in the database, not a directory: every file the app
+holds sits flat in one directory, `${DocumentDirectoryPath}/media`,
+whatever folder it is filed under, and moving a file between folders
+changes a column and touches nothing on disk. The card gives the library
+path, that directory, and the fact that app-private storage is not
+reachable from a file manager -- "export to gallery" is the way out. Same
+shape as the player's "where this file is".
+
+**The move sheet walks one level at a time.** Every folder at once, by full
+path, put kakao and its eleven children on the screen as twelve rows of
+nearly the same words. A row with folders inside it opens; one with none is
+the destination; the folder being stood in is chosen from the row at the
+top of its level. Search still matches full paths across the whole tree and
+its results are picked directly, so a known name stays one word away. A new
+folder is made inside the level being stood in, since walking into kakao
+and then making a folder means making one in kakao.
+
+**A real bug this turned up:** `fromFolderId` was being filtered out of
+the list entirely. Flat, that only cost one row. One level at a time, it
+would have taken every folder inside it off the screen as well -- items
+already in kakao could never have been filed into any of kakao's
+subfolders. It stays in the tree now and is only barred from being chosen.
+
+Walked the levels on a kakao-shaped tree, including that case.
+
+**最上层** is the answer to "where does this folder sit": it only appears
+when a folder is being moved, and means taking it out of its parent to the
+top of the library.
