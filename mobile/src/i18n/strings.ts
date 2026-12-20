@@ -246,6 +246,8 @@ const en = {
   'importing.stopping': 'Stopping after this file...',
   'importing.stoppingHint':
     'Finishing the file in progress. A large video can take a little while to copy.',
+  'importing.shareNoFile':
+    'The share arrived, but it carried no file. Try sending it again from the other app, or save it to the phone first and import it from here.',
   'importing.shareRejected':
     '{count} shared item(s) could not be recognised as a picture, a video or a zip (type: {types}), so they were skipped.',
   'importing.deleteNotice':
@@ -530,6 +532,8 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'importing.stopping': '当前文件结束后停止…',
   'importing.stoppingHint':
     '正在完成当前文件。较大的视频需要一点时间才能复制完。',
+  'importing.shareNoFile':
+    '分享到了这里,但里面没有文件。可以在原来那个 App 里再发一次,或者先存到手机再从这里导入。',
   'importing.shareRejected':
     '分享来的 {count} 个项目无法识别为图片、视频或 zip(类型:{types}),已跳过。',
   'importing.deleteNotice':

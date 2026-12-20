@@ -84,6 +84,29 @@
             <data android:mimeType="application/zip" />
             <data android:mimeType="application/x-zip-compressed" />
         </intent-filter>
+        <!--
+          "Open with" on a zip, from a file manager or whatever a transfer
+          app leaves the file in.
+
+          Only the archive types. A photo or a video is already reachable
+          through the share sheet, and claiming VIEW for those would put this
+          app in the list every time a picture is opened anywhere on the
+          phone: a change to how the whole phone behaves, in exchange for a
+          second way to do something that already works.
+
+          Both schemes: a transfer app that has saved the file somewhere
+          hands over a content uri through its own provider, while an older
+          one may still hand over a plain file path.
+        -->
+        <intent-filter>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <data android:scheme="content" />
+            <data android:scheme="file" />
+            <data android:mimeType="application/zip" />
+            <data android:mimeType="application/x-zip-compressed" />
+        </intent-filter>
+
         <intent-filter>
             <action android:name="android.intent.action.SEND_MULTIPLE" />
             <category android:name="android.intent.category.DEFAULT" />

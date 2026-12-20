@@ -36,6 +36,16 @@ object SharedMedia {
    * sheet for every file Android cannot identify.
    */
   private val ARCHIVE_TYPES = setOf("application/zip", "application/x-zip-compressed")
+  /**
+   * Stands in for a mime type when a share arrived carrying no file at all.
+   *
+   * It goes in the refused list so that the import screen opens and says so.
+   * Before this, such a share did nothing whatsoever -- the app was in the
+   * share sheet, was tapped, and then behaved exactly as if it had not been.
+   *
+   * Must match sharedMedia.ts.
+   */
+  const val NO_FILE = "no-file"
   const val URIS_KEY = "sharedMediaUris"
   const val TYPES_KEY = "sharedMediaTypes"
   const val REJECTED_KEY = "sharedMediaRejected"
@@ -61,14 +71,19 @@ object SharedMedia {
   private fun extract(activity: Activity, intent: Intent?): Intake? {
     if (intent == null) return null
 
-    val uris: List<Uri> = when (intent.action) {
-      Intent.ACTION_SEND -> listOfNotNull(parcelable(intent))
-      Intent.ACTION_SEND_MULTIPLE -> parcelableList(intent)
-      else -> return null
-    }
-    if (uris.isEmpty()) return null
+    val handled =
+        intent.action == Intent.ACTION_SEND ||
+            intent.action == Intent.ACTION_SEND_MULTIPLE ||
+            intent.action == Intent.ACTION_VIEW
+    if (!handled) return null
 
-    val resolver = activity.contentResolver
+    val uris = sharedUris(intent)
+    if (uris.isEmpty()) {
+      // The share was meant for this app and reached it, so saying nothing
+      // is the one answer that cannot be right.
+      return Intake(emptyList(), emptyList(), listOf(NO_FILE))
+    }
+
     val accepted = mutableListOf<String>()
     val types = mutableListOf<String>()
     val rejected = mutableListOf<String>()
@@ -90,6 +105,40 @@ object SharedMedia {
     }
 
     return Intake(accepted, types, rejected)
+  }
+
+  /**
+   * Every uri a share or an open-with intent might be carrying.
+   *
+   * EXTRA_STREAM is where a share is supposed to put it, and for a long time
+   * that was the only place this looked. Plenty of senders do not put it
+   * there: many file managers and transfer apps attach the file as ClipData
+   * instead, which is what gives the receiving app its read permission, and
+   * never set the extra at all. ACTION_VIEW -- "open with" -- puts it in the
+   * intent's data instead of either. All three are read, because a share
+   * that carried a file this could not find looked from the outside like a
+   * share that did nothing.
+   *
+   * A set keeps the order and drops repeats: Android's own share sheet fills
+   * in ClipData from EXTRA_STREAM, so the same uri usually arrives twice.
+   */
+  private fun sharedUris(intent: Intent): List<Uri> {
+    val found = LinkedHashSet<Uri>()
+
+    when (intent.action) {
+      Intent.ACTION_SEND -> parcelable(intent)?.let { found.add(it) }
+      Intent.ACTION_SEND_MULTIPLE -> found.addAll(parcelableList(intent))
+    }
+
+    intent.clipData?.let { clip ->
+      for (i in 0 until clip.itemCount) {
+        clip.getItemAt(i).uri?.let { found.add(it) }
+      }
+    }
+
+    intent.data?.let { found.add(it) }
+
+    return found.toList()
   }
 
   /**

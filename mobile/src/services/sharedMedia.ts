@@ -44,6 +44,13 @@ function toMediaItem(uri: string, mimeType: string): MediaItem {
   };
 }
 
+/**
+ * Stands in for a mime type when a share carried no file at all.
+ *
+ * Must match NO_FILE in SharedMedia.kt.
+ */
+export const SHARE_NO_FILE = 'no-file';
+
 /** Must match ARCHIVE_TYPES in SharedMedia.kt. */
 const ARCHIVE_TYPES = ['application/zip', 'application/x-zip-compressed'];
 

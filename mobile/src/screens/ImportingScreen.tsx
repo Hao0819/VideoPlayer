@@ -20,6 +20,7 @@ import {
 } from '../services/importMedia';
 import { discardUnpacked, unpackArchives } from '../services/zipImport';
 import type { MediaItem } from '../services/mediaLibrary';
+import { SHARE_NO_FILE } from '../services/sharedMedia';
 import { colors, fontSize, radius, spacing } from '../theme';
 import { formatBytes } from '../format';
 import type { RootStackParamList } from '../navigation/types';
@@ -70,12 +71,16 @@ export function ImportingScreen({ route, navigation }: Props) {
   // Said when part or all of a share was not something this can import. Built
   // once from the route, since what was refused does not change.
   const refusedNote =
-    rejected !== undefined && rejected.length > 0
-      ? t('importing.shareRejected', {
-          count: String(rejected.length),
-          types: [...new Set(rejected)].join(', '),
-        })
-      : null;
+    rejected === undefined || rejected.length === 0
+      ? null
+      : rejected.includes(SHARE_NO_FILE)
+        ? // The share reached the app but held no file. Nothing was refused
+          // for being the wrong kind, so listing a type would be a lie.
+          t('importing.shareNoFile')
+        : t('importing.shareRejected', {
+            count: String(rejected.length),
+            types: [...new Set(rejected)].join(', '),
+          });
 
   // What is being imported. Shared archives add to this once they have been
   // unpacked, which is why it is state rather than the param straight through.

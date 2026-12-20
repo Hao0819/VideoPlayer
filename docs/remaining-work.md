@@ -465,3 +465,35 @@ locked-folder exclusion; and the cycle guard in all three directions.
 **Not checked:** any of it on the phone, and the look of the subfolder rows.
 Nothing re-sorts a folder's subfolders -- they come out in creation order,
 like the library.
+
+## A shared zip that did nothing (written 2026-12-20, not yet seen running)
+
+The app was in the share sheet, was tapped, and then behaved exactly as if it
+had not been. The manifest and the mime types were never the problem, since
+the app was listed; the uri was.
+
+`SharedMedia` only ever read `EXTRA_STREAM`. A sender does not have to put
+it there: many file managers and transfer apps attach the file as ClipData,
+which is what carries the read permission, and set no extra at all. With no
+uri found, `extract` returned null and the share ended there without a word.
+It now reads EXTRA_STREAM, then ClipData, then the intent's data, keeping the
+order and dropping repeats, since Android's own share sheet fills ClipData in
+from EXTRA_STREAM and the same uri arrives twice.
+
+ACTION_VIEW is declared for the two zip types, so "open with" works on a zip
+a transfer app has saved. Not for photos or videos: claiming VIEW for those
+would put this app in the list every time a picture is opened anywhere on the
+phone, in exchange for a second way to do something the share sheet already
+does. `application/octet-stream` is still refused in the manifest, for the
+reason `ARCHIVE_TYPES` gives.
+
+A share that reaches the app with no uri at all now opens the import screen
+saying so, rather than doing nothing: it is the one case where silence cannot
+be right, and it is also the only way to tell this apart from the share never
+arriving. **If a zip still does nothing after this, the uri is not the
+problem and the event is being dropped between `emit` and the JS listener --
+`adb logcat -s ActivityTaskManager:I` shows the intent as it is dispatched,
+and needs no debug build.**
+
+**Not checked:** any of it on the phone. The release build cannot be read
+with run-as, so which of the two gaps was the real one is still unknown.
