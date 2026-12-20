@@ -28,6 +28,16 @@ export type MediaItem = {
    * for the run, which is what everything from the gallery uses.
    */
   folderPath?: readonly string[];
+  /**
+   * Whether this file is one of ours, written for this import and wanted by
+   * nothing else, so the import may move it rather than copy it.
+   *
+   * Only the zip import sets it. A gallery uri is the user's own file and is
+   * never moved; an archive's entry has already been written once, and
+   * writing it a second time to read the first one back is the whole of what
+   * the copy would do.
+   */
+  temporary?: boolean;
   type: 'photo' | 'video';
   /**
    * The MediaStore mime type, e.g. image/jpeg.

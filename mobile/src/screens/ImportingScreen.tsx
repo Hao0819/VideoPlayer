@@ -3,7 +3,6 @@ import {
   FlatList,
   Image,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -458,24 +457,41 @@ export function ImportingScreen({ route, navigation }: Props) {
     </View>
   );
 
+  /*
+    The list is the page, with the rest as its header and footer.
+
+    It used to be a FlatList inside a ScrollView, scrolling turned off and
+    no height of its own. A list works out which rows to keep mounted from
+    the window it can see; given unbounded height inside a scroller there is
+    no window, so it kept every row -- and every row holds an <Image> of the
+    file. Three hundred files meant three hundred pictures decoded at once,
+    redrawn on every progress report. The work grew with the square of the
+    number of files, which is why a zip of many small images crawled while
+    one large video did not.
+
+    No getItemLayout, though every row is the same height. Its offsets are
+    counted from the start of the content and the scroll position is not,
+    so with a header as tall as this one the window it works out is off by
+    that much. Measuring instead costs one layout per row, and only for the
+    rows on screen, which is the thing being fixed.
+  */
   return (
-    <ScrollView
+    <FlatList
       // No top inset: this screen is pushed with the stack header, which
       // already sits below the status bar. Adding one here counted it twice.
       style={styles.root}
-      contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xl }}>
-      {header}
-      <FlatList
-        data={report.items as ImportItemReport[]}
-        keyExtractor={item => item.uri}
-        renderItem={renderRow}
-        scrollEnabled={false}
-        style={styles.list}
-      />
-      {footer}
-    </ScrollView>
+      contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xl }}
+      data={report.items as ImportItemReport[]}
+      keyExtractor={item => item.uri}
+      renderItem={renderRow}
+      ListHeaderComponent={header}
+      ListFooterComponent={footer}
+    />
   );
 }
+
+/** Every row of the progress list is this tall. */
+const ROW_HEIGHT = 60;
 
 const styles = StyleSheet.create({
   root: {
@@ -543,14 +559,16 @@ const styles = StyleSheet.create({
     color: colors.accent,
     fontWeight: '600',
   },
-  list: {
-    marginHorizontal: 20,
-  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    minHeight: 60,
+    // Fixed, not a minimum, so every row measures the same and the list can
+    // place the ones below it without a second pass. Nothing in a row wraps:
+    // the name is one line and the stage is a word.
+    height: ROW_HEIGHT,
+    // Was on the list itself, which is now the whole page.
+    marginHorizontal: 20,
     borderBottomWidth: 1,
     borderBottomColor: '#1E2229',
   },

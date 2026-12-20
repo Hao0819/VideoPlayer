@@ -3,12 +3,16 @@ import {
   copyFile,
   exists,
   mkdir,
+  moveFile,
   stat,
   unlink,
 } from '@dr.pogodin/react-native-fs';
 import { CameraRoll } from '@react-native-camera-roll/camera-roll';
 import { createFolder, findFolderByName, insertAsset, newId } from '../db';
 import type { MediaItem } from './mediaLibrary';
+
+/** The shortest gap between two progress reports, in milliseconds. */
+const PROGRESS_MS = 100;
 
 /** Where imported files live, under the app's own storage. */
 export const MEDIA_DIR = `${DocumentDirectoryPath}/media`;
@@ -178,8 +182,29 @@ export async function importMedia(options: {
     stage: 'waiting',
   }));
 
-  const emit = (current: number, phase: ImportReport['phase']) =>
+  /**
+   * Tell the screen where the run is, at most [PROGRESS_MS] apart.
+   *
+   * Every report redraws the list, and there were two per file: one when
+   * its copy started and one when it was being checked. For a few large
+   * videos that is nothing; for an archive of three hundred small pictures
+   * it was six hundred redraws, and the copies themselves were over in a
+   * few milliseconds each, so nobody could read any of it anyway.
+   *
+   * The report that ends the run is forced through, or the screen would
+   * finish showing a moment that is no longer true.
+   */
+  let lastEmit = 0;
+  const emit = (
+    current: number,
+    phase: ImportReport['phase'],
+    force = false,
+  ) => {
+    const now = Date.now();
+    if (!force && now - lastEmit < PROGRESS_MS) return;
+    lastEmit = now;
     onProgress?.({ items: [...reports], current, phase });
+  };
 
   if (!(await exists(MEDIA_DIR))) {
     await mkdir(MEDIA_DIR);
@@ -253,7 +278,17 @@ export async function importMedia(options: {
     try {
       report.stage = 'copying';
       emit(i, 'copy');
-      await copyFile(item.uri, destination);
+      if (item.temporary) {
+        // A rename within the app's own storage: no bytes move at all.
+        // Unpacking a 2 GB archive used to write 4 GB, once into the
+        // unpacking directory and once here.
+        //
+        // Given as a path, not a uri: the library strips the prefix itself
+        // but percent-decodes what is left, and a name is not escaped.
+        await moveFile(item.uri.replace(/^file:\/\//, ''), destination);
+      } else {
+        await copyFile(item.uri, destination);
+      }
 
       report.stage = 'verifying';
       emit(i, 'copy');
@@ -314,7 +349,7 @@ export async function importMedia(options: {
   // stopped the import; taking their photos away would be the opposite of
   // what they asked for.
   if (!deleteOriginals || cancelled) {
-    emit(-1, 'finished');
+    emit(-1, 'finished', true);
     return {
       imported,
       failed,
@@ -327,7 +362,7 @@ export async function importMedia(options: {
   }
 
   if (deletable.length === 0) {
-    emit(-1, 'finished');
+    emit(-1, 'finished', true);
     return {
       imported,
       failed,
@@ -344,7 +379,7 @@ export async function importMedia(options: {
   // it would otherwise appear over whatever screen they moved to, about files
   // they had just walked away from. The copies that are already in stand.
   if (cancelled) {
-    emit(-1, 'finished');
+    emit(-1, 'finished', true);
     return {
       imported,
       failed,
@@ -356,12 +391,12 @@ export async function importMedia(options: {
     };
   }
 
-  emit(-1, 'delete');
+  emit(-1, 'delete', true);
   try {
     // One request for the batch: createDeleteRequest shows a single system
     // dialog for every uri, rather than one per file.
     await CameraRoll.deletePhotos(deletable);
-    emit(-1, 'finished');
+    emit(-1, 'finished', true);
     return {
       imported,
       failed,
@@ -374,7 +409,7 @@ export async function importMedia(options: {
     // The user said no in the system dialog, which the native side surfaces as
     // a rejection. The import itself stands: the copies are in and recorded,
     // and the originals simply stay where they are.
-    emit(-1, 'finished');
+    emit(-1, 'finished', true);
     return {
       imported,
       failed,

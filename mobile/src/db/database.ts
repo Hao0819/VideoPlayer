@@ -36,6 +36,19 @@ export async function getDatabase(): Promise<DB> {
     // journal would make them wait on each other.
     await db.execute('PRAGMA journal_mode = WAL');
 
+    // With WAL, FULL -- the default -- flushes the disk's own cache on every
+    // commit. The import writes a row per file and commits each one on its
+    // own, so an archive of three hundred pictures asked the flash for three
+    // hundred flushes, for rows totalling a few tens of kilobytes.
+    //
+    // NORMAL leaves the flush to the checkpoint. What it gives up is the most
+    // recent commits in a power cut or a kernel panic; an app that crashes or
+    // is killed loses nothing, because the WAL is already written by then.
+    // The cost of that is an import's last few rows, whose files are still on
+    // disk and can be imported again. It is the setting a phone database is
+    // meant to run on, and SQLite's own documentation says so.
+    await db.execute('PRAGMA synchronous = NORMAL');
+
     await migrate(db);
 
     handle = db;

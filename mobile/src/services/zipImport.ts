@@ -133,6 +133,11 @@ export async function unpackArchives(
         items.push({
           uri: `file://${file.path}`,
           folderPath: under[f],
+          // Unpacked by us a moment ago, into a directory that is emptied
+          // when the import is done. The import moves these instead of
+          // copying them, which is a rename on the same disk rather than a
+          // second write of every byte in the archive.
+          temporary: true,
           type: file.mimeType.startsWith('video/') ? 'video' : 'photo',
           mimeType: file.mimeType,
           filename: file.name,

@@ -684,3 +684,53 @@ exactly the undoing of that.
 
 **Not checked:** any of it on the phone. Only the collapse was run for real;
 the Kotlin that builds the paths is compile-checked and no more.
+
+## Why importing was slow (written 2026-12-20, not yet seen running)
+
+The question was what import speed depends on. Reading the path through,
+it depended far more on how many files there were than on how big they
+were, and three of the four reasons were avoidable.
+
+**The progress list was not virtualised.** A FlatList inside a ScrollView,
+scrolling off, no height of its own. A list works out which rows to keep
+mounted from the window it can see; given unbounded height inside a
+scroller there is no window, so it kept every row -- and every row holds an
+`<Image>` of the file being imported. Three hundred files meant three
+hundred pictures decoded at once. The list is the page now, with the rest
+as its header and footer.
+
+No getItemLayout, though the rows are a fixed height: its offsets are
+counted from the start of the content and the scroll position is not, so
+with a header this tall the window it works out is off by that much.
+Measuring costs one layout per row, for the rows on screen only.
+
+**Two progress reports per file, each redrawing that list.** Six hundred
+redraws for three hundred pictures whose copies were over in milliseconds,
+so nobody could read any of it. Reports are now 100 ms apart at the
+closest; the one that ends a run is forced through, or the screen would
+finish showing a moment that is no longer true.
+
+Those two together were the square term: the work grew with the square of
+the number of files, which is why an archive of small pictures crawled
+where one large video did not.
+
+**An archive's bytes were written twice**, once into the unpacking
+directory and once by the copy, so a 2 GB archive wrote 4 GB. An unpacked
+entry is marked `temporary` and moved instead -- a rename on the same
+disk, where no bytes move at all. It is given as a path and not a uri:
+the library strips the prefix itself but percent-decodes what is left.
+
+**Every row committed on its own with synchronous=FULL**, which under WAL
+flushes the disk's cache on each commit: three hundred flushes for rows
+totalling a few tens of kilobytes. NORMAL leaves the flush to the
+checkpoint. What it gives up is the most recent commits in a power cut or a
+kernel panic -- an app that crashes or is killed loses nothing, since the
+WAL is written by then -- and what that costs is an import's last few rows,
+whose files are still on disk and can be imported again.
+
+The inserts were left one per file rather than batched: a row is written
+only once its file is known to be on disk, and a batch would mean files
+imported with no row pointing at them if the run died.
+
+**Not checked:** none of this was measured, before or after. It is read off
+the code, and the phone has yet to run any of it.
