@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useState, useRef } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -84,20 +84,34 @@ export function MoveToScreen({ route, navigation }: Props) {
             return false;
           };
 
-          setFolders(
-            next.filter(folder => {
-              // Where the items already are, or the folder already is.
-              if (folder.id === fromFolderId) return false;
-              if (moveFolderId !== undefined && underMoved(folder.id)) {
-                return false;
-              }
-              return true;
-            }),
-          );
+          const shown = next.filter(folder => {
+            // Where the items already are, or the folder already is.
+            if (folder.id === fromFolderId) return false;
+            if (moveFolderId !== undefined && underMoved(folder.id)) {
+              return false;
+            }
+            return true;
+          });
+          setFolders(shown);
           setLoading(false);
+
+          // Just made one. Only when exactly one is new: two at once, or
+          // none, leaves nothing obvious to offer, and guessing wrong here
+          // would put files somewhere the user did not choose.
+          const before = awaitingNew.current;
+          awaitingNew.current = null;
+          if (before !== null) {
+            const fresh = shown.filter(folder => !before.has(folder.id));
+            if (fresh.length === 1 && fresh[0] !== undefined) {
+              setPending({ id: fresh[0].id, name: fresh[0].path });
+            }
+          }
         })
         .catch(() => {
           if (cancelled) return;
+          // Dropped, or the next read would treat a folder that was already
+          // here as the one just made.
+          awaitingNew.current = null;
           setFailed(true);
           setLoading(false);
         });
@@ -106,6 +120,21 @@ export function MoveToScreen({ route, navigation }: Props) {
       };
     }, [fromFolderId, moveFolderId]),
   );
+
+  /**
+   * The folders that were here before the new-folder sheet was opened.
+   *
+   * A folder is made to put something in it, so when one appears while this
+   * screen is open it is offered as the destination the moment the sheet
+   * closes, rather than leaving the user to find their own folder in the
+   * list and tap it. Null means no folder is being awaited.
+   *
+   * Compared by what was there rather than by asking the sheet what it made:
+   * the sheet writes to the database and closes, telling nobody, and a route
+   * param back from it would have to survive the user cancelling, making two
+   * folders, or making none.
+   */
+  const awaitingNew = useRef<ReadonlySet<string> | null>(null);
 
   /**
    * The destination, once picked, while the choice of what to do with it is
@@ -244,7 +273,18 @@ export function MoveToScreen({ route, navigation }: Props) {
       ) : null}
 
       <Pressable
-        onPress={() => navigation.navigate('NewFolder')}
+        onPress={() => {
+          // Remembered now, while the list is still the old one.
+          //
+          // Not for a folder move: picking a destination there acts at once
+          // rather than asking, so offering the new folder would move the
+          // folder into it without the user having said to.
+          awaitingNew.current =
+            moveFolderId === undefined
+              ? new Set(folders.map(folder => folder.id))
+              : null;
+          navigation.navigate('NewFolder');
+        }}
         disabled={busy}
         style={styles.row}
         accessibilityRole="button">

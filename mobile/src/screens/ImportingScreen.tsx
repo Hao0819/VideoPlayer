@@ -21,6 +21,7 @@ import {
 import { discardUnpacked, unpackArchives } from '../services/zipImport';
 import type { MediaItem } from '../services/mediaLibrary';
 import { SHARE_NO_FILE } from '../services/sharedMedia';
+import { UNCATEGORISED_ID } from '../services/library';
 import { colors, fontSize, radius, spacing } from '../theme';
 import { formatBytes } from '../format';
 import type { RootStackParamList } from '../navigation/types';
@@ -125,6 +126,7 @@ export function ImportingScreen({ route, navigation }: Props) {
         setUnpacking(false);
         setOutcome({
           imported: 0,
+          assetIds: [],
           failed: 0,
           cancelled: false,
           originalsDeleted: false,
@@ -149,6 +151,7 @@ export function ImportingScreen({ route, navigation }: Props) {
           setUnpacking(false);
           setOutcome({
             imported: 0,
+            assetIds: [],
             failed: 0,
             cancelled: true,
             originalsDeleted: false,
@@ -200,6 +203,7 @@ export function ImportingScreen({ route, navigation }: Props) {
           await discardUnpacked(unpackedDir);
           setOutcome({
             imported: 0,
+            assetIds: [],
             failed: 0,
             cancelled: false,
             originalsDeleted: false,
@@ -229,6 +233,7 @@ export function ImportingScreen({ route, navigation }: Props) {
         setUnpacking(false);
         setOutcome({
           imported: 0,
+          assetIds: [],
           failed: shared.length,
           cancelled: false,
           originalsDeleted: false,
@@ -390,6 +395,35 @@ export function ImportingScreen({ route, navigation }: Props) {
 
       {stopping && !outcome ? (
         <Text style={styles.stoppingHint}>{t('importing.stoppingHint')}</Text>
+      ) : null}
+
+      {/*
+        Filing what just came in, offered here and not before the run.
+
+        Choosing the folder first would read better and cannot be done: the
+        import starts the moment this screen appears, and a share arrives with
+        no chance to ask anything at all. Waiting until it is over also means
+        the choice is made knowing how much actually got in.
+
+        It is the ordinary move sheet, so "a new folder" is already one of the
+        answers, and so is copying rather than moving.
+      */}
+      {outcome !== null && outcome.assetIds.length > 0 ? (
+        <Pressable
+          onPress={() =>
+            navigation.navigate('MoveTo', {
+              assetIds: [...outcome.assetIds],
+              fromFolderId: targetFolderId ?? UNCATEGORISED_ID,
+            })
+          }
+          style={[styles.button, styles.buttonFile]}
+          accessibilityRole="button">
+          <Text style={styles.buttonFileLabel}>
+            {t('importing.fileThese', {
+              count: String(outcome.assetIds.length),
+            })}
+          </Text>
+        </Pressable>
       ) : null}
 
       <Pressable
@@ -585,6 +619,16 @@ const styles = StyleSheet.create({
   },
   buttonDone: {
     backgroundColor: colors.accent,
+  },
+  buttonFile: {
+    marginBottom: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.accent,
+  },
+  buttonFileLabel: {
+    color: colors.accent,
+    fontSize: 16,
+    fontWeight: '600',
   },
   buttonDoneLabel: {
     color: colors.onAccent,

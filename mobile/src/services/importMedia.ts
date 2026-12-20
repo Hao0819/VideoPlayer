@@ -98,6 +98,15 @@ export type ImportReport = {
 export type ImportOutcome = {
   imported: number;
   failed: number;
+  /**
+   * The rows this run created, in the order they were imported.
+   *
+   * Carried out of the import so the screen can offer to file them somewhere
+   * the moment it is done. Nothing else can work it out afterwards: an
+   * import adds to whatever is already in Uncategorised, so "what just came
+   * in" is not a question the library can answer once the run is over.
+   */
+  assetIds: readonly string[];
   /** True when the run stopped early because the user asked it to. */
   cancelled: boolean;
   /** Whether the originals are gone from the gallery. */
@@ -180,6 +189,8 @@ export async function importMedia(options: {
 
   /** Originals whose copy is on disk, verified and recorded. */
   const deletable: string[] = [];
+  /** Ids of the rows written, so the screen can offer to file them. */
+  const assetIds: string[] = [];
   let imported = 0;
   let failed = 0;
 
@@ -219,7 +230,7 @@ export async function importMedia(options: {
 
       // Recorded only now. A row claims the file is there, so it is written
       // once that is known to be true.
-      await insertAsset({
+      const row = await insertAsset({
         type: item.type,
         fileName: report.fileName,
         privatePath: destination,
@@ -230,6 +241,7 @@ export async function importMedia(options: {
         position: i,
       });
 
+      assetIds.push(row.id);
       report.stage = 'done';
       imported++;
       if (canDeleteOriginal(item.uri)) {
@@ -264,6 +276,7 @@ export async function importMedia(options: {
     return {
       imported,
       failed,
+      assetIds,
       cancelled,
       originalsDeleted: false,
       deleteNote: 'not-requested',
@@ -275,6 +288,7 @@ export async function importMedia(options: {
     return {
       imported,
       failed,
+      assetIds,
       cancelled,
       originalsDeleted: false,
       deleteNote: imported === 0 ? 'not-requested' : 'unsupported',
@@ -290,6 +304,7 @@ export async function importMedia(options: {
     return {
       imported,
       failed,
+      assetIds,
       cancelled,
       originalsDeleted: false,
       deleteNote: 'cancelled',
@@ -302,7 +317,7 @@ export async function importMedia(options: {
     // dialog for every uri, rather than one per file.
     await CameraRoll.deletePhotos(deletable);
     emit(-1, 'finished');
-    return { imported, failed, cancelled, originalsDeleted: true };
+    return { imported, failed, assetIds, cancelled, originalsDeleted: true };
   } catch {
     // The user said no in the system dialog, which the native side surfaces as
     // a rejection. The import itself stands: the copies are in and recorded,
@@ -311,6 +326,7 @@ export async function importMedia(options: {
     return {
       imported,
       failed,
+      assetIds,
       cancelled,
       originalsDeleted: false,
       deleteNote: 'declined',

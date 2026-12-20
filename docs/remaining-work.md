@@ -569,3 +569,37 @@ interleaved the same way and always had been.
 
 **Not checked:** any of it on the phone. Only the sort was run for real; the
 recursion and both ceilings are compile-checked and reasoned about, no more.
+
+## Filing an import (written 2026-12-20, not yet seen running)
+
+Everything shared in landed in Uncategorised with no way to say otherwise:
+the gallery picker has a destination row, but a share passes
+`targetFolderId: null` from App.tsx and the import screen offered nothing.
+
+The choice is now offered **after the run, not before it**, which is not
+quite what was asked for. Before is not available: the import starts the
+moment the screen appears, and a share arrives with no screen in between to
+ask anything at all. Asking at the end also means the choice is made knowing
+how much actually got in, which for a zip is not knowable in advance.
+
+`ImportOutcome` carries `assetIds`, the rows the run created, because
+nothing can work that out afterwards -- an import adds to whatever is
+already in Uncategorised, so "what just came in" is not a question the
+library can answer once the run is over. The button hands them to the
+ordinary move sheet, so a new folder and copying instead of moving are both
+already among the answers.
+
+### Offering a folder the moment it is made
+
+The move sheet remembers the folder ids it is showing before it opens the
+new-folder sheet, and on coming back offers the one that is new as the
+destination, which opens Move here / Copy here straight away.
+
+By what was there, not by asking the sheet what it made: the sheet writes to
+the database and closes, telling nobody, and a route param coming back would
+have to survive the user cancelling, making two folders, or making none.
+Only when exactly one is new, since guessing wrong puts files somewhere
+nobody chose. Not offered for a folder move, where picking a destination acts
+at once instead of asking -- that would move the folder without being told to.
+
+**Not checked:** any of it on the phone.
