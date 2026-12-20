@@ -172,8 +172,14 @@ export function ImportingScreen({ route, navigation }: Props) {
         // An archive that gave nothing is reported as that, not as an empty
         // import. Everything failing is the shape an encrypted one takes,
         // which java.util.zip cannot read and will not say so itself.
-        const zipNote =
-          unpacked.items.length === 0
+        //
+        // Running out of room is said first and on its own. It is the only
+        // one of these the user can act on, and the counts underneath it
+        // would be a tally of how far it got rather than of what the archive
+        // held -- true, and beside the point.
+        const zipNote = unpacked.outOfSpace
+          ? t('importing.zipOutOfSpace')
+          : unpacked.items.length === 0
             ? t(
                 unpacked.failed > 0
                   ? 'importing.zipUnreadable'

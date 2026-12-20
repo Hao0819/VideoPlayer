@@ -523,3 +523,49 @@ full -- action, type, flags, and the ClipData summary. That is where the
 intent above came from.
 
 **Not checked:** the fix itself on the phone, only the cause.
+
+## A zip inside a zip (written 2026-12-20, not yet seen running)
+
+`zip` was not in `mediaExtensions`, so an inner archive counted as "not a
+picture or a video" and was thrown away with everything in it. A zip holding
+one zip per episode imported nothing at all and said the archive had no
+media in it, which was true of the entries it looked at and useless as an
+answer.
+
+`unpack` is now recursive, down to `MAX_DEPTH` = 4. An inner archive is
+written out whole before being read, because ZipInputStream reads in one
+pass: there is no stepping into an entry while the stream around it is still
+being walked. It is deleted as soon as its contents are out.
+
+Two ceilings, because recursion is what makes a zip bomb reachable here:
+
+- **Depth.** A zip can hold itself. Without a limit that is a loop.
+- **Bytes.** A zip says nothing trustworthy about what it will become --
+  entries streamed with a data descriptor report a size of -1, so there is no
+  ratio to check -- and an archive built to expand a thousandfold is a known
+  thing. The ceiling is the free space less 512 MB, because that is the limit
+  that actually matters: an honest 60 GB archive of films and an archive
+  built as a weapon both end with a phone that cannot write anything. Running
+  out says so in its own words, since freeing space and sharing again is
+  something the user can actually do, unlike with an encrypted zip.
+
+The bytes an inner archive took are not refunded to the budget when it is
+deleted, which errs towards stopping early.
+
+### Order, which nesting broke open
+
+Entries were sorted by `safeName`, the last path segment. Every episode calls
+its first page the same thing, so that laid page 1 of every episode before
+page 2 of any of them. Checked with the project's own `compareNatural`:
+
+    before: ep10/01, ep2/01, ep1/01, ep10/02, ep2/02, ep1/02, ep2/10
+    after:  ep1/01, ep1/02, ep2/01, ep2/02, ep2/10, ep10/01, ep10/02
+
+The native side now also returns `sortName`, the entry's whole path under the
+names of the archives it is nested in (`season/ep2.zip/01.jpg`), and the sort
+uses that. It is compared and never used as a path, so it keeps its
+separators. This also fixes plain zips with folders in them, which were
+interleaved the same way and always had been.
+
+**Not checked:** any of it on the phone. Only the sort was run for real; the
+recursion and both ceilings are compile-checked and reasoned about, no more.

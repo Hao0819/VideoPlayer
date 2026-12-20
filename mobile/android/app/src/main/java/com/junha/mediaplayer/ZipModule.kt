@@ -10,6 +10,8 @@ import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.WritableArray
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
+import java.io.InputStream
 import java.util.zip.ZipInputStream
 
 /**
@@ -18,6 +20,11 @@ import java.util.zip.ZipInputStream
  * java.util.zip is part of Android, so this needs no dependency. What it
  * cannot do is read an encrypted archive, and it says so rather than
  * stopping half way.
+ *
+ * An archive inside an archive is opened too, down to [MAX_DEPTH]. That is
+ * what a zip of zips -- one per episode, say -- needs to be good for
+ * anything: without it the inner archives were counted as "not a picture or
+ * a video" and thrown away with everything in them.
  */
 class ZipModule(context: ReactApplicationContext) :
     ReactContextBaseJavaModule(context) {
@@ -32,6 +39,32 @@ class ZipModule(context: ReactApplicationContext) :
           "mp4", "mov", "mkv", "webm", "3gp", "3g2", "avi", "mpg", "mpeg",
           "ts", "m4v", "wmv", "flv",
       )
+
+  /**
+   * Extensions opened rather than taken out.
+   *
+   * Only zip, which is also the only kind of archive the app accepts being
+   * handed in the first place. A rar or a 7z inside a zip is left where it
+   * is, because java.util.zip cannot read either and adding a library that
+   * can is a different piece of work.
+   */
+  private val archiveExtensions = setOf("zip")
+
+  /**
+   * What one extraction has produced so far, carried down through nesting.
+   *
+   * [index] is shared by every level, so no two entries anywhere in the tree
+   * can be written to the same path, however the archives name them.
+   */
+  private class Tally {
+    var skipped = 0
+    var failed = 0
+    var index = 0
+    /** Bytes still allowed on disk. See [startingBudget]. */
+    var budget = 0L
+    /** Whether the budget, rather than a bad entry, is what stopped it. */
+    var outOfSpace = false
+  }
 
   /**
    * A file name that cannot escape anywhere.
@@ -66,70 +99,181 @@ class ZipModule(context: ReactApplicationContext) :
           }
 
   /**
+   * How many bytes this extraction may write, from what the disk has spare.
+   *
+   * A zip says nothing trustworthy about how much it will become. Entries
+   * streamed with a data descriptor report a size of -1, so there is no
+   * ratio to check against, and an archive built to expand a thousandfold is
+   * a known thing -- a few hundred kilobytes that unpacks into more than any
+   * phone holds. Recursion is what makes that reachable here, so it comes
+   * with a ceiling.
+   *
+   * The ceiling is the free space less a reserve, because that is the limit
+   * that actually matters: an honest 60 GB archive of films and an archive
+   * built to be a weapon both end with a phone that cannot write anything,
+   * and neither should be allowed to get there. Filling the disk and letting
+   * the writes fail would work out roughly the same way, except with nothing
+   * left over for the system to keep running on.
+   */
+  private fun startingBudget(target: File): Long =
+      (target.usableSpace - RESERVE_BYTES).coerceAtLeast(0L)
+
+  /**
+   * Copy one entry out, giving up if it would take more room than is left.
+   *
+   * Entry by entry rather than all at once: the whole point is to stop
+   * before the disk is full, and the size an entry claims cannot be relied
+   * on to decide that in advance.
+   */
+  private fun copyWithin(source: InputStream, out: File, tally: Tally) {
+    FileOutputStream(out).use { sink ->
+      val buffer = ByteArray(64 * 1024)
+      while (true) {
+        val read = source.read(buffer)
+        if (read < 0) break
+        if (read == 0) continue
+
+        tally.budget -= read
+        if (tally.budget < 0) {
+          tally.outOfSpace = true
+          throw IOException("Not enough room left to unpack this")
+        }
+        sink.write(buffer, 0, read)
+      }
+    }
+  }
+
+  /**
+   * Where an entry sits in the archive, for putting things in order later.
+   *
+   * The entry's own name, folders and all, under the names of the archives
+   * it is nested in: season/ep2.zip/01.jpg. Only ever compared, never used
+   * as a path, so it keeps its separators and whatever else the archive
+   * chose to call things.
+   *
+   * [safeName] cannot do this job: it throws away everything but the last
+   * segment, which is the right answer for a file name and the wrong one
+   * here. Sorting on that alone put page 1 of every episode before page 2 of
+   * any of them, since every episode calls its first page the same thing.
+   */
+  private fun sortName(prefix: String, entryName: String): String =
+      prefix + entryName.replace('\\', '/')
+
+  /**
+   * Walk one archive, writing its media into [target] and opening any
+   * archive it holds.
+   *
+   * An inner archive is written out whole before being read, because
+   * ZipInputStream reads in one pass: there is no stepping into an entry
+   * while the stream around it is still being walked. It is deleted as soon
+   * as its contents are out, so only one level's worth sits on disk at a
+   * time, but the bytes it took are not given back to the budget -- erring
+   * towards stopping early.
+   */
+  private fun unpack(
+      input: InputStream,
+      target: File,
+      depth: Int,
+      prefix: String,
+      tally: Tally,
+      files: WritableArray,
+  ) {
+    ZipInputStream(input.buffered()).use { zip ->
+      while (true) {
+        if (tally.outOfSpace) return
+        val entry = zip.nextEntry ?: break
+        tally.index++
+
+        if (entry.isDirectory) {
+          zip.closeEntry()
+          continue
+        }
+
+        val name = safeName(entry.name)
+        val extension = name.substringAfterLast('.', "").lowercase()
+
+        if (extension in archiveExtensions) {
+          if (depth >= MAX_DEPTH) {
+            // Deep enough. A zip can hold itself, so something has to say
+            // when to stop, and anything this far down is far likelier to be
+            // a loop than a filing scheme.
+            tally.skipped++
+            zip.closeEntry()
+            continue
+          }
+
+          val inner = File(target, "inner-${tally.index}-$name")
+          try {
+            copyWithin(zip, inner, tally)
+            val inside = sortName(prefix, entry.name) + "/"
+            inner.inputStream().use {
+              unpack(it, target, depth + 1, inside, tally, files)
+            }
+          } catch (e: Exception) {
+            tally.failed++
+          } finally {
+            inner.delete()
+          }
+          zip.closeEntry()
+          continue
+        }
+
+        if (extension !in mediaExtensions) {
+          tally.skipped++
+          zip.closeEntry()
+          continue
+        }
+
+        // Our own path, built from our own directory and a counter, so two
+        // entries called the same thing in different folders of the
+        // archive cannot land on each other.
+        val out = File(target, "${tally.index}-$name")
+        try {
+          copyWithin(zip, out, tally)
+          if (out.length() == 0L) throw IOException("Empty entry")
+
+          val file = Arguments.createMap()
+          file.putString("path", out.absolutePath)
+          file.putString("name", name)
+          file.putString("sortName", sortName(prefix, entry.name))
+          file.putString("mimeType", mimeFor(extension))
+          file.putDouble("size", out.length().toDouble())
+          files.pushMap(file)
+        } catch (e: Exception) {
+          // Encrypted, corrupt, or out of room. Leave nothing half
+          // written: a partial file would be imported as a real one.
+          out.delete()
+          tally.failed++
+        }
+        zip.closeEntry()
+      }
+    }
+  }
+
+  /**
    * Pull the media out of one archive into a directory of our own choosing.
    *
-   * Resolves { files, skipped, failed }: what came out, how many entries were
-   * not media, and how many could not be read. An archive that yields nothing
-   * and failed on everything is the shape an encrypted one takes, and the
-   * caller says so rather than claiming the zip was empty.
+   * Resolves { files, skipped, failed, outOfSpace }: what came out, how many
+   * entries were not media, how many could not be read, and whether it
+   * stopped for want of room rather than finishing. An archive that yields
+   * nothing and failed on everything is the shape an encrypted one takes,
+   * and the caller says so rather than claiming the zip was empty.
    */
   @ReactMethod
   fun extract(uriString: String, destDir: String, promise: Promise) {
     val resolver = reactApplicationContext.contentResolver
     val target = File(destDir)
-
-    var skipped = 0
-    var failed = 0
+    val tally = Tally()
     val files: WritableArray = Arguments.createArray()
 
     try {
       target.mkdirs()
+      tally.budget = startingBudget(target)
       val input =
           resolver.openInputStream(Uri.parse(uriString))
-              ?: throw java.io.IOException("Nothing to read at $uriString")
+              ?: throw IOException("Nothing to read at $uriString")
 
-      ZipInputStream(input.buffered()).use { zip ->
-        var index = 0
-        while (true) {
-          val entry = zip.nextEntry ?: break
-          index++
-
-          if (entry.isDirectory) {
-            zip.closeEntry()
-            continue
-          }
-
-          val name = safeName(entry.name)
-          val extension = name.substringAfterLast('.', "").lowercase()
-          if (extension !in mediaExtensions) {
-            skipped++
-            zip.closeEntry()
-            continue
-          }
-
-          // Our own path, built from our own directory and a counter, so two
-          // entries called the same thing in different folders of the
-          // archive cannot land on each other.
-          val out = File(target, "$index-$name")
-          try {
-            FileOutputStream(out).use { sink -> zip.copyTo(sink) }
-            if (out.length() == 0L) throw java.io.IOException("Empty entry")
-
-            val file = Arguments.createMap()
-            file.putString("path", out.absolutePath)
-            file.putString("name", name)
-            file.putString("mimeType", mimeFor(extension))
-            file.putDouble("size", out.length().toDouble())
-            files.pushMap(file)
-          } catch (e: Exception) {
-            // Encrypted, corrupt, or out of room. Leave nothing half
-            // written: a partial file would be imported as a real one.
-            out.delete()
-            failed++
-          }
-          zip.closeEntry()
-        }
-      }
+      input.use { unpack(it, target, 0, "", tally, files) }
     } catch (e: Exception) {
       promise.reject(ERR_FAILED, e.message, e)
       return
@@ -137,8 +281,9 @@ class ZipModule(context: ReactApplicationContext) :
 
     val result = Arguments.createMap()
     result.putArray("files", files)
-    result.putInt("skipped", skipped)
-    result.putInt("failed", failed)
+    result.putInt("skipped", tally.skipped)
+    result.putInt("failed", tally.failed)
+    result.putBoolean("outOfSpace", tally.outOfSpace)
     promise.resolve(result)
   }
 
@@ -157,5 +302,16 @@ class ZipModule(context: ReactApplicationContext) :
   companion object {
     const val NAME = "Zip"
     private const val ERR_FAILED = "failed"
+
+    /**
+     * How many archives deep to go: a zip of zips of zips of zips.
+     *
+     * Enough for any filing anyone does by hand, and short enough that a zip
+     * which holds itself stops rather than running until the phone gives up.
+     */
+    private const val MAX_DEPTH = 4
+
+    /** Disk space never spent on unpacking, so the phone stays usable. */
+    private const val RESERVE_BYTES = 512L * 1024 * 1024
   }
 }

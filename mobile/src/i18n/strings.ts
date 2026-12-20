@@ -217,6 +217,8 @@ const en = {
   'importing.finishedTitle': 'Import finished',
   'importing.keepForeground': 'Keep the app in the foreground until this is done',
   'importing.unpacking': 'Unpacking the archive...',
+  'importing.zipOutOfSpace':
+    'The phone ran out of room part way through unpacking, so this stopped. What had already come out is listed; free some space and share the archive again for the rest.',
   'importing.zipNoMedia': 'That archive had no pictures or videos in it.',
   'importing.zipUnreadable':
     'Nothing could be read from that archive. It may be password protected.',
@@ -506,6 +508,8 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'importing.finishedTitle': '导入结束',
   'importing.keepForeground': '完成之前请保持 App 在前台',
   'importing.unpacking': '正在解压…',
+  'importing.zipOutOfSpace':
+    '解压到一半手机空间不够,就停下了。已经解出来的在下面;腾出一些空间再分享一次,剩下的就能进来。',
   'importing.zipNoMedia': '这个压缩包里没有图片或视频。',
   'importing.zipUnreadable': '这个压缩包读不出任何内容,可能设了密码。',
   'importing.zipSkipped': '{skipped} 个条目不是图片或视频,{failed} 个读不出来。',
