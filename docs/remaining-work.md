@@ -603,3 +603,49 @@ nobody chose. Not offered for a folder move, where picking a destination acts
 at once instead of asking -- that would move the folder without being told to.
 
 **Not checked:** any of it on the phone.
+
+## What a folder of folders looked like (written 2026-12-20, from a screenshot)
+
+Three things, all in the first build of nested folders.
+
+**"This folder is empty", under a subfolder holding 114 items.** The empty
+card keyed on the item list alone. A folder whose contents are all
+subfolders is not empty, and the card sat directly beneath the thing that
+proved it. The error card still shows when the read failed.
+
+**"0 videos, 0 photos", over the same.** True of the folder's own items and
+useless as a summary. It says how many folders too when there are any.
+
+**Subfolders were rows: a glyph, a name, a count.** The reasoning was that a
+row says "there is another level in here" where a second grid of cards would
+read as one grid changing shape. Wrong: a folder is the same thing at either
+level, and the cover is most of how one is recognised, so a row of names
+made the user read where they could have looked. They are the library's
+FolderCard now, two to a row, chunked rather than given to a second list --
+a list inside another list's header scrolls badly and measures worse.
+
+### A parent's cover comes from its first subfolder
+
+Covers were gathered from the whole branch newest-first, so a folder holding
+only folders took its cover from whichever subfolder was filled most
+recently. The CTE now carries `branch_at`: which of the root's own
+subfolders an item sits under, 0 for whatever is directly in the root,
+carried down unchanged however deep it goes. The cover order is then: the
+cover picked for this very folder, then subfolder by subfolder in the order
+they were made, and inside each the cover picked for it, then its newest.
+
+Checked against a synthetic database shaped like the screenshot -- a folder
+with nothing of its own, a first subfolder with a chosen cover, and a second
+filled later:
+
+    before: later/2, later/1, wife/2, wife/7
+    after:  wife/7 (the cover it was given), wife/2, wife/1, later/2
+
+**Not checked:** any of it on the phone.
+
+### Still flat: folders inside a zip
+
+A zip holding folders, or holding zips holding folders, still imports as one
+flat batch into one destination. The structure is kept only in the order,
+through `sortName`. Turning each folder in an archive into a folder in the
+library has not been done and was not asked for yet.

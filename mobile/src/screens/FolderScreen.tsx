@@ -18,7 +18,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ActionSheet, type SheetAction } from '../components/ActionSheet';
 import { ThumbnailGrid } from '../components/ThumbnailGrid';
-import { folderCountLabel } from '../components/FolderCard';
+import { FolderCard, folderCountLabel } from '../components/FolderCard';
 import { NoticeCard } from '../components/NoticeCard';
 import { useFolderUnlock } from '../hooks/useFolderUnlock';
 import { useI18n } from '../i18n/I18nProvider';
@@ -194,6 +194,22 @@ export function FolderScreen({ route, navigation }: Props) {
     notice: lockNotice,
     clearNotice,
   } = useFolderUnlock(enterChild, child => child.name);
+
+  /**
+   * Subfolders two to a row, the way the library lays them out.
+   *
+   * Chunked here rather than given to a second FlatList: the grid below is
+   * already a list, and a list inside another list's header scrolls badly
+   * and measures worse. There are never many folders on one screen, so a
+   * plain row of cards costs nothing.
+   */
+  const childRows = useMemo(() => {
+    const rows: Folder[][] = [];
+    for (let i = 0; i < folders.length; i += 2) {
+      rows.push([...folders.slice(i, i + 2)]);
+    }
+    return rows;
+  }, [folders]);
 
   const reload = useCallback(
     () =>
@@ -600,34 +616,29 @@ export function FolderScreen({ route, navigation }: Props) {
   }
 
   /*
-    Folders first, then this folder's own items in the grid below. Rows
-    rather than the library's cards: a row says "this is a folder, there is
-    another level in here" at a glance, where a second grid of cards above a
-    grid of pictures reads as one grid that changed shape halfway down.
+    Folders first, then this folder's own items in the grid below. The same
+    cards the library uses: a folder is the same thing at either level, and
+    the cover is most of how one is recognised -- a row of names made the
+    user read where they could have looked.
   */
   const header = (
     <View style={styles.header}>
-      {folders.map(child => (
-        <Pressable
-          key={child.id}
-          onPress={() => {
-            openChild(child).catch(() => clearNotice());
-          }}
-          style={({ pressed }) => [styles.childRow, pressed && styles.pressed]}
-          accessibilityRole="button">
-          <Text style={styles.childGlyph}>{'\u{1F4C1}'}</Text>
-          <View style={styles.childText}>
-            <Text style={styles.childName} numberOfLines={1}>
-              {child.name}
-            </Text>
-            <Text style={styles.childCount}>
-              {child.locked
-                ? t('library.lockedFolder')
-                : folderCountLabel(child, t)}
-            </Text>
-          </View>
-          <Text style={styles.childChevron}>{'\u203a'}</Text>
-        </Pressable>
+      {childRows.map(row => (
+        <View key={row[0]?.id} style={styles.childRow}>
+          {row.map(child => (
+            <FolderCard
+              key={child.id}
+              folder={child}
+              countLabel={folderCountLabel(child, t)}
+              lockedLabel={t('library.lockedFolder')}
+              onPress={() => {
+                openChild(child).catch(() => clearNotice());
+              }}
+            />
+          ))}
+          {/* So a lone card keeps a card's width instead of filling the row. */}
+          {row.length === 1 ? <View style={styles.childFiller} /> : null}
+        </View>
       ))}
 
       {lockNotice !== null ? (
@@ -659,10 +670,19 @@ export function FolderScreen({ route, navigation }: Props) {
             ? t('folder.selectHint')
             : choosingCover
               ? t('folder.chooseCoverHint')
-              : t('folder.counts', {
-                  videos: String(videoCount),
-                  photos: String(photoCount),
-                }))}
+              : folders.length > 0
+                ? // The folders are part of what is in here. Without them
+                  // this said "0 videos, 0 photos" over a subfolder holding
+                  // a hundred and fourteen.
+                  t('folder.countsWithFolders', {
+                    folders: String(folders.length),
+                    videos: String(videoCount),
+                    photos: String(photoCount),
+                  })
+                : t('folder.counts', {
+                    videos: String(videoCount),
+                    photos: String(photoCount),
+                  }))}
       </Text>
     </View>
   );
@@ -677,7 +697,9 @@ export function FolderScreen({ route, navigation }: Props) {
         onLongPressItem={onLongPressItem}
         bottomInset={insets.bottom + (selecting ? 150 : 0)}
         empty={
-          loading ? null : (
+          // A folder whose contents are all subfolders is not empty, and
+          // saying so under the cards for them made no sense at all.
+          loading || (folders.length > 0 && !failed) ? null : (
             <View style={styles.emptyCard}>
               <Text style={styles.emptyTitle}>
                 {failed ? t('folder.errorTitle') : t('folder.emptyTitle')}
@@ -825,35 +847,12 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.md,
   },
   childRow: {
-    minHeight: MIN_TOUCH,
-    paddingVertical: spacing.sm,
     flexDirection: 'row',
-    alignItems: 'center',
     gap: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    marginBottom: spacing.md,
   },
-  pressed: {
-    opacity: 0.6,
-  },
-  childGlyph: {
-    fontSize: 20,
-  },
-  childText: {
+  childFiller: {
     flex: 1,
-    gap: 2,
-  },
-  childName: {
-    color: colors.textPrimary,
-    fontSize: fontSize.body,
-  },
-  childCount: {
-    color: colors.textSecondary,
-    fontSize: fontSize.meta,
-  },
-  childChevron: {
-    color: colors.textSecondary,
-    fontSize: 22,
   },
   headerButton: {
     minWidth: MIN_TOUCH,

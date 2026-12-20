@@ -286,6 +286,8 @@ const en = {
   // 8 Photo viewer
 
   // 9 Private folder unlock
+  'folder.countsWithFolders':
+    '{folders} folders \u00b7 {videos} videos \u00b7 {photos} photos',
   'folder.counts': '{videos} videos · {photos} photos',
   'folder.emptyTitle': 'This folder is empty',
   'folder.emptyBody':
@@ -569,6 +571,7 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
     '这台手机没有对应的解码器,所以在这里播不了。最常见的原因是 AV1 —— 这颗芯片没有 AV1 硬件解码。文件本身没有损坏,仍然可以导出到相册。',
 
 
+  'folder.countsWithFolders': '{folders} 个文件夹 · {videos} 个视频 · {photos} 张照片',
   'folder.counts': '{videos} 个视频 · {photos} 张照片',
   'folder.emptyTitle': '这个文件夹是空的',
   'folder.emptyBody':

@@ -216,10 +216,18 @@ export async function listFolderSummaries(
   // the contents of a locked folder on the library page -- which is the one
   // thing locking it is for. It still appears in its parent as a row of its
   // own, with a lock instead of a count.
-  const branch = `WITH RECURSIVE descendants(root, id) AS (
-       SELECT id, id FROM folders WHERE ${parentSql}
+  // branch_at is which of the root's own subfolders an item sits under,
+  // carried down unchanged however deep it goes, and 0 for whatever is
+  // directly in the root. It is what puts a cover together in the order a
+  // person reading the folder would: the folder's own pictures, then the
+  // first subfolder's, then the second's -- rather than the newest from
+  // anywhere in the branch, which for a folder of folders meant its cover
+  // came from whichever subfolder was filled most recently.
+  const branch = `WITH RECURSIVE descendants(root, id, branch_at) AS (
+       SELECT id, id, 0 FROM folders WHERE ${parentSql}
        UNION
-       SELECT d.root, f.id
+       SELECT d.root, f.id,
+              CASE WHEN d.id = d.root THEN f.created_at ELSE d.branch_at END
          FROM folders f
          JOIN descendants d ON f.parent_id = d.id
         WHERE f.is_private = 0
@@ -250,12 +258,20 @@ export async function listFolderSummaries(
               COALESCE(a.thumb_path, a.private_path) AS private_path,
               ROW_NUMBER() OVER (
                 PARTITION BY d.root
+                -- The cover someone picked for this very folder wins
+                -- outright. Then subfolder by subfolder, in the order they
+                -- were made; inside each, the cover picked for it, then its
+                -- newest. So a folder holding only folders shows the first
+                -- one's cover, which is what it looks like from the inside.
                 ORDER BY COALESCE(a.id = f.cover_asset_id, 0) DESC,
+                         d.branch_at,
+                         COALESCE(a.id = owner.cover_asset_id, 0) DESC,
                          a.imported_at DESC
               ) AS rn
          FROM assets a
          JOIN descendants d ON d.id = a.folder_id
          JOIN folders f ON f.id = d.root
+         JOIN folders owner ON owner.id = a.folder_id
         WHERE 1 = 1${typeSql}
      )
      WHERE rn <= ?`,
