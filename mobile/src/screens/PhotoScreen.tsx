@@ -86,7 +86,7 @@ export function PhotoScreen({ route, navigation }: Props) {
    */
   const [comic, setComic] = useState(false);
   /** Comic mode as one continuous strip rather than a page at a time. */
-  const [strip, setStrip] = useState(false);
+  const [strip, setStrip] = useState(true);
   /** A page the thumbnail strip has asked the reader to scroll to. */
   const [jumpTo, setJumpTo] = useState<number | null>(null);
 

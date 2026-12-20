@@ -65,12 +65,17 @@ export async function setComicOn(on: boolean): Promise<void> {
  * Only consulted while comic mode is on: a photo viewer that scrolled
  * through a folder of unrelated pictures end to end would not be a photo
  * viewer any more.
+ *
+ * On unless turned off, the opposite way round from comic mode itself.
+ * Comic mode is already the user saying these are pages of one thing, and
+ * a strip is how pages of one thing are read; turning a page at a time is
+ * the choice worth making explicitly.
  */
 export async function isStripOn(): Promise<boolean> {
   try {
-    return (await AsyncStorage.getItem(STRIP_KEY)) === '1';
+    return (await AsyncStorage.getItem(STRIP_KEY)) !== '0';
   } catch {
-    return false;
+    return true;
   }
 }
 

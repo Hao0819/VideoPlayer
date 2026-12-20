@@ -85,7 +85,12 @@ export function ComicReader({
    */
   const fallback = height / width;
 
-  /** The first page on screen, reported out for the counter and the strip. */
+  /**
+   * The first page on screen, reported out for the counter and the strip.
+   *
+   * Kept in a ref as well, so the measuring window can be moved without
+   * waiting for the parent to render.
+   */
   const seen = useRef(initialIndex);
 
   // Measure a window around where the reader is. Image.getSize reads the
@@ -119,21 +124,28 @@ export function ComicReader({
     };
   }, [around, items, ratios]);
 
+  /**
+   * Which page is being read, reported as it changes.
+   *
+   * FlatList will not accept a new function here after the first render,
+   * so the live callback is held in a ref and this one forwards to it.
+   */
+  const report = useRef(onIndexChange);
+  report.current = onIndexChange;
+
   const onViewable = useRef(({ viewableItems }: { viewableItems: Viewable[] }) => {
     const first = viewableItems[0];
     if (first?.index == null) return;
     seen.current = first.index;
     setAround(first.index);
+    // Straight out, not on a timer. This fires when a page crosses the top
+    // of the window, a few times a second at most -- not per frame -- and
+    // the counter the parent draws from it should keep up with the thumb
+    // in the user's hand.
+    report.current(first.index);
   }).current;
 
   const viewabilityConfig = useRef({ itemVisiblePercentThreshold: 10 }).current;
-
-  // Reported upward in an effect rather than from the scroll handler, so a
-  // parent re-render never happens in the middle of a scroll event.
-  useEffect(() => {
-    const timer = setInterval(() => onIndexChange(seen.current), 400);
-    return () => clearInterval(timer);
-  }, [onIndexChange]);
 
   useEffect(() => {
     if (jumpTo == null) return;

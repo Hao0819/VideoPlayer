@@ -817,3 +817,30 @@ full-width page is already larger than the fit-to-screen page the pager
 gives, so it is the smaller loss of the two.
 
 **Not checked:** any of it on the phone.
+
+### What the reference recording showed (2026-12-21)
+
+A 7.9s screen recording of another manga reader, sent to pin down what
+"continuous scroll" meant. Neither ffmpeg on this machine decodes H.264, so
+it was served from a one-off local server (with Range support, or Chrome
+cannot seek) and stepped through in the browser pane.
+
+What it does, and whether the reader here matches:
+
+| In the recording | Here |
+| --- | --- |
+| Pages stacked edge to edge, no gap | yes -- cells have no margin |
+| Full-bleed width, page taller than the screen | yes |
+| Free scroll, no snapping to a page | yes |
+| Page counter follows the scroll live | **was on a 400ms timer; now reported from the viewability callback** |
+
+The timer was there to avoid setState inside a scroll event, which
+`onViewableItemsChanged` is not: it fires when a page crosses the top of
+the window, a few times a second at most. FlatList will not take a new
+callback after the first render, so the live one is held in a ref and the
+stable callback forwards to it.
+
+The strip is now **on by default** while comic mode is on. Comic mode is
+already the user saying these are pages of one thing, and a strip is how
+pages of one thing are read; turning a page at a time is the choice worth
+making deliberately.
