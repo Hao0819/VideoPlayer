@@ -490,10 +490,36 @@ reason `ARCHIVE_TYPES` gives.
 A share that reaches the app with no uri at all now opens the import screen
 saying so, rather than doing nothing: it is the one case where silence cannot
 be right, and it is also the only way to tell this apart from the share never
-arriving. **If a zip still does nothing after this, the uri is not the
-problem and the event is being dropped between `emit` and the JS listener --
-`adb logcat -s ActivityTaskManager:I` shows the intent as it is dispatched,
-and needs no debug build.**
+arriving.
 
-**Not checked:** any of it on the phone. The release build cannot be read
-with run-as, so which of the two gaps was the real one is still unknown.
+### The intent, as it actually arrived
+
+Confirmed on the phone, from the sending app in question (PikPak):
+
+    act=android.intent.action.SEND typ=application/zip flg=0x13000003
+    cmp=com.junha.mediaplayer/.MainActivity
+    clip={application/zip=1 {U(content)}}
+
+No `(has extras)`, anywhere in the dump: the intent carries no extras at all,
+so `EXTRA_STREAM` was never set. The file is only in ClipData. The flags do
+include FLAG_GRANT_READ_URI_PERMISSION, so the uri was readable the whole
+time -- it was simply never looked for. The chooser's own copy of the intent
+has the same shape, so this is how the sending app built it, not something
+the share sheet dropped on the way.
+
+### Reading the phone's log on this device
+
+Don't bother: this Honor phone returns nothing useful. `adb logcat -b system`
+is empty, `-b all` carries only MediaTek power and radio daemons, and even a
+line written by `adb shell log` does not come back. App and framework tags
+are filtered out entirely.
+
+What works instead, with no debug build and no logging at all:
+
+    adb shell dumpsys activity recents
+
+The task that a share created keeps the intent that started it, printed in
+full -- action, type, flags, and the ClipData summary. That is where the
+intent above came from.
+
+**Not checked:** the fix itself on the phone, only the cause.
