@@ -32,7 +32,13 @@ const MAX_NAME_LENGTH = 60;
  * means choosing from imported photos, and until the import flow exists there
  * are none. It says so rather than opening an empty picker.
  */
-export function NewFolderScreen({ navigation }: Props) {
+export function NewFolderScreen({ route, navigation }: Props) {
+  /**
+   * Which folder the new one goes in, or undefined for the top level. The
+   * folder screen passes its own id; the library and the move sheet pass
+   * nothing, so a folder made from either lands at the top.
+   */
+  const parentId = route.params?.parentId;
   const insets = useSafeAreaInsets();
   const { t } = useI18n();
 
@@ -49,7 +55,7 @@ export function NewFolderScreen({ navigation }: Props) {
     setSaving(true);
     setFailed(false);
 
-    createFolder({ name: trimmed, isPrivate })
+    createFolder({ name: trimmed, isPrivate, parentId })
       .then(() => {
         // The library re-reads when it regains focus, so there is nothing to
         // hand back: going away is the whole of it.
@@ -61,7 +67,7 @@ export function NewFolderScreen({ navigation }: Props) {
         setFailed(true);
         setSaving(false);
       });
-  }, [canCreate, trimmed, isPrivate, navigation]);
+  }, [canCreate, trimmed, isPrivate, parentId, navigation]);
 
   return (
     <ScrollView
@@ -72,6 +78,16 @@ export function NewFolderScreen({ navigation }: Props) {
       ]}
       keyboardShouldPersistTaps="handled">
       <Text style={styles.title}>{t('newFolder.title')}</Text>
+      {/*
+        Where it will go, when that is not the top level. Without this the
+        sheet opened from inside a folder looks exactly like the one opened
+        from the library, and the two make different folders.
+      */}
+      {parentId !== undefined ? (
+        <Text style={styles.inside}>
+          {t('newFolder.inside', { name: route.params?.parentName ?? '' })}
+        </Text>
+      ) : null}
 
       <Text style={styles.label}>{t('newFolder.nameLabel')}</Text>
       <TextInput
@@ -152,6 +168,11 @@ const styles = StyleSheet.create({
   content: {
     paddingTop: spacing.md,
     paddingHorizontal: 20,
+  },
+  inside: {
+    marginTop: spacing.xs,
+    color: colors.textSecondary,
+    fontSize: fontSize.label,
   },
   title: {
     marginBottom: spacing.lg,

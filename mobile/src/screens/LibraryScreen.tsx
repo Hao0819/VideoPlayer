@@ -12,7 +12,8 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { FilterChips, type FilterOption } from '../components/FilterChips';
-import { FolderCard } from '../components/FolderCard';
+import { FolderCard, folderCountLabel } from '../components/FolderCard';
+import { useFolderUnlock } from '../hooks/useFolderUnlock';
 import { NoticeCard } from '../components/NoticeCard';
 import { useI18n } from '../i18n/I18nProvider';
 import type { RootStackParamList } from '../navigation/types';
@@ -25,7 +26,6 @@ import {
   type MediaFilter,
 } from '../services/library';
 import { formatDuration, type MediaItem } from '../services/mediaLibrary';
-import { authenticate, lockStatus } from '../services/biometric';
 import { MIN_TOUCH, colors, fontSize, radius, spacing } from '../theme';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -51,14 +51,6 @@ export function LibraryScreen() {
    */
   const [failed, setFailed] = useState(false);
 
-  /**
-   * Why a locked folder did not open, and the folder itself when the way
-   * forward is to open it without a check.
-   */
-  const [lockNotice, setLockNotice] = useState<{
-    body: string;
-    open?: Folder;
-  } | null>(null);
 
   /**
    * Re-read whenever the screen comes back into focus, not just when the
@@ -171,7 +163,6 @@ export function LibraryScreen() {
 
   const enter = useCallback(
     (folder: Folder) => {
-      setLockNotice(null);
       navigation.navigate('Folder', {
         folderId: folder.id,
         name: folderName(folder),
@@ -181,61 +172,12 @@ export function LibraryScreen() {
     [navigation, folderName],
   );
 
-  /**
-   * A locked folder is checked here, where the user already is.
-   *
-   * It used to push a screen that ran the check and then replaced itself
-   * with the folder. That screen was on display for a moment after the
-   * phone's credential screen came down and before the folder was ready --
-   * a page about not being let in, flashing up right after being let in.
-   * There is no such page now: the prompt opens over the library, and
-   * nothing is navigated to until it says yes.
-   */
-  const openFolder = useCallback(
-    async (folder: Folder) => {
-      if (!folder.locked) {
-        enter(folder);
-        return;
-      }
+  const {
+    open: openFolder,
+    notice: lockNotice,
+    clearNotice,
+  } = useFolderUnlock(enter, folderName);
 
-      setLockNotice(null);
-
-      if ((await lockStatus()) !== 'ok') {
-        // Nothing left to check against -- the screen lock was taken off
-        // after this folder was locked. Refusing would shut the folder for
-        // good, since the way to remove its lock is inside it.
-        setLockNotice({ body: t('library.lockUncheckable'), open: folder });
-        return;
-      }
-
-      const outcome = await authenticate(
-        t('unlock.promptTitle'),
-        t('unlock.promptSubtitle', { name: folderName(folder) }),
-        t('common.cancel'),
-      );
-
-      if (outcome === 'ok') {
-        enter(folder);
-        return;
-      }
-
-      setLockNotice({
-        body:
-          outcome === 'refused'
-            ? t('unlock.refused')
-            : outcome === 'lockout'
-              ? t('unlock.lockout')
-              : // The system withdraws the prompt whenever the app stops. It
-                // is no verdict on the user, so it does not say the check
-                // failed -- but it does say something, or a tap that led
-                // nowhere would look like the folder was broken.
-                outcome === 'interrupted'
-                ? t('unlock.interrupted')
-                : t('unlock.failedCode', { code: String(outcome.failed) }),
-      });
-    },
-    [enter, folderName, t],
-  );
 
   const header = (
     <View style={styles.header}>
@@ -295,7 +237,9 @@ export function LibraryScreen() {
                     label: t('unlock.openAnyway'),
                     tone: 'accent',
                     onPress: () => {
-                      if (lockNotice.open !== undefined) enter(lockNotice.open);
+                      const folder = lockNotice.open;
+                      clearNotice();
+                      if (folder !== undefined) enter(folder);
                     },
                   },
                 ]
@@ -409,10 +353,10 @@ export function LibraryScreen() {
       renderItem={({ item }) => (
         <FolderCard
           folder={{ ...item, name: folderName(item) }}
-          countLabel={t('library.folderCount', { count: String(item.itemCount) })}
+          countLabel={folderCountLabel(item, t)}
           lockedLabel={t('library.lockedFolder')}
           onPress={() => {
-            openFolder(item).catch(() => setLockNotice(null));
+            openFolder(item).catch(() => clearNotice());
           }}
         />
       )}

@@ -78,14 +78,26 @@ export type RootStackParamList = {
   Recent: undefined;
 
   /** 2 New folder, bottom sheet */
-  NewFolder: undefined;
+  /**
+   * 2 New folder. parentId puts the new one inside that folder; without it
+   * the folder is made at the top level of the library.
+   */
+  NewFolder: { parentId?: string; parentName?: string } | undefined;
   /**
    * 4 Move to folder, bottom sheet.
    *
    * fromFolderId is the folder the items are leaving, so that one is not
    * offered as a destination.
+   *
+   * moveFolderId moves a folder instead of assets: assetIds is then empty,
+   * and neither that folder nor anything inside it is offered, since a
+   * folder cannot be put inside itself.
    */
-  MoveTo: { assetIds: string[]; fromFolderId: string };
+  MoveTo: {
+    assetIds: string[];
+    fromFolderId: string;
+    moveFolderId?: string;
+  };
 };
 
 declare global {

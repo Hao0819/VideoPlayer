@@ -18,6 +18,9 @@ import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ActionSheet, type SheetAction } from '../components/ActionSheet';
 import { ThumbnailGrid } from '../components/ThumbnailGrid';
+import { folderCountLabel } from '../components/FolderCard';
+import { NoticeCard } from '../components/NoticeCard';
+import { useFolderUnlock } from '../hooks/useFolderUnlock';
 import { useI18n } from '../i18n/I18nProvider';
 import { isComicOn, setComicOn } from '../services/playbackPrefs';
 import {
@@ -34,6 +37,7 @@ import {
   UNCATEGORISED_ID,
   fillThumbnails,
   loadFolderContents,
+  type Folder,
 } from '../services/library';
 import { applyOrder, isReversed, setReversed } from '../services/folderOrder';
 import type { MediaItem } from '../services/mediaLibrary';
@@ -64,6 +68,8 @@ export function FolderScreen({ route, navigation }: Props) {
   // The name can change here, so the route's copy is only the starting value.
   const [name, setName] = useState(route.params.name);
   const [items, setItems] = useState<readonly MediaItem[]>([]);
+  /** The folders inside this one, listed above its own items. */
+  const [folders, setFolders] = useState<readonly Folder[]>([]);
   const [videoCount, setVideoCount] = useState(0);
   const [photoCount, setPhotoCount] = useState(0);
   const [failed, setFailed] = useState(false);
@@ -165,17 +171,43 @@ export function FolderScreen({ route, navigation }: Props) {
   // Reversing is a way of reading the folder, not a change to what is in it.
   const shown = useMemo(() => applyOrder(items, reversed), [items, reversed]);
 
+  /**
+   * Going one level down. push, not navigate: navigate would reuse this very
+   * screen and only swap its params, so the way back out would skip every
+   * level at once instead of going up one.
+   *
+   * A locked subfolder is checked first, by the same hook the library uses.
+   */
+  const enterChild = useCallback(
+    (child: Folder) => {
+      navigation.push('Folder', {
+        folderId: child.id,
+        name: child.name,
+        locked: child.locked,
+      });
+    },
+    [navigation],
+  );
+
+  const {
+    open: openChild,
+    notice: lockNotice,
+    clearNotice,
+  } = useFolderUnlock(enterChild, child => child.name);
+
   const reload = useCallback(
     () =>
       loadFolderContents(folderId)
         .then(next => {
           setItems(next.items);
+          setFolders(next.folders);
           setVideoCount(next.videoCount);
           setPhotoCount(next.photoCount);
           setFailed(false);
         })
         .catch(() => {
           setItems([]);
+          setFolders([]);
           setFailed(true);
         }),
     [folderId],
@@ -188,6 +220,7 @@ export function FolderScreen({ route, navigation }: Props) {
         .then(next => {
           if (cancelled) return;
           setItems(next.items);
+          setFolders(next.folders);
           setVideoCount(next.videoCount);
           setPhotoCount(next.photoCount);
           setFailed(false);
@@ -528,6 +561,34 @@ export function FolderScreen({ route, navigation }: Props) {
       },
     });
 
+    folderActions.push(
+      {
+        label: t('folder.newSubfolder'),
+        onPress: () => {
+          setMenuOpen(false);
+          setNote(null);
+          navigation.navigate('NewFolder', {
+            parentId: folderId,
+            parentName: name,
+          });
+        },
+      },
+      {
+        // Moving the folder, not what is selected in it: the selection bar
+        // has its own button for that, and it is only up while selecting.
+        label: t('folder.moveFolder'),
+        onPress: () => {
+          setMenuOpen(false);
+          setNote(null);
+          navigation.navigate('MoveTo', {
+            assetIds: [],
+            fromFolderId: folderId,
+            moveFolderId: folderId,
+          });
+        },
+      },
+    );
+
     folderActions.push({
       label: t('folder.deleteFolder'),
       tone: 'danger',
@@ -538,8 +599,60 @@ export function FolderScreen({ route, navigation }: Props) {
     });
   }
 
+  /*
+    Folders first, then this folder's own items in the grid below. Rows
+    rather than the library's cards: a row says "this is a folder, there is
+    another level in here" at a glance, where a second grid of cards above a
+    grid of pictures reads as one grid that changed shape halfway down.
+  */
   const header = (
     <View style={styles.header}>
+      {folders.map(child => (
+        <Pressable
+          key={child.id}
+          onPress={() => {
+            openChild(child).catch(() => clearNotice());
+          }}
+          style={({ pressed }) => [styles.childRow, pressed && styles.pressed]}
+          accessibilityRole="button">
+          <Text style={styles.childGlyph}>{'\u{1F4C1}'}</Text>
+          <View style={styles.childText}>
+            <Text style={styles.childName} numberOfLines={1}>
+              {child.name}
+            </Text>
+            <Text style={styles.childCount}>
+              {child.locked
+                ? t('library.lockedFolder')
+                : folderCountLabel(child, t)}
+            </Text>
+          </View>
+          <Text style={styles.childChevron}>{'\u203a'}</Text>
+        </Pressable>
+      ))}
+
+      {lockNotice !== null ? (
+        <NoticeCard
+          tone="warning"
+          title={t('library.lockedTitle')}
+          body={lockNotice.body}
+          actions={
+            lockNotice.open === undefined
+              ? undefined
+              : [
+                  {
+                    label: t('unlock.openAnyway'),
+                    tone: 'accent',
+                    onPress: () => {
+                      const child = lockNotice.open;
+                      clearNotice();
+                      if (child !== undefined) enterChild(child);
+                    },
+                  },
+                ]
+          }
+        />
+      ) : null}
+
       <Text style={styles.meta} numberOfLines={2}>
         {note ??
           (selecting
@@ -710,6 +823,37 @@ const styles = StyleSheet.create({
   },
   header: {
     paddingBottom: spacing.md,
+  },
+  childRow: {
+    minHeight: MIN_TOUCH,
+    paddingVertical: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  pressed: {
+    opacity: 0.6,
+  },
+  childGlyph: {
+    fontSize: 20,
+  },
+  childText: {
+    flex: 1,
+    gap: 2,
+  },
+  childName: {
+    color: colors.textPrimary,
+    fontSize: fontSize.body,
+  },
+  childCount: {
+    color: colors.textSecondary,
+    fontSize: fontSize.meta,
+  },
+  childChevron: {
+    color: colors.textSecondary,
+    fontSize: 22,
   },
   headerButton: {
     minWidth: MIN_TOUCH,

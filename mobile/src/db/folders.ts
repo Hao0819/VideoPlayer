@@ -1,6 +1,6 @@
 import { getDatabase, newId } from './database';
 import { filterClause } from './assets';
-import type { Folder, FolderSummary, MediaFilter } from './types';
+import type { Folder, FolderPath, FolderSummary, MediaFilter } from './types';
 import type { Scalar } from '@op-engineering/op-sqlite';
 
 /** How many thumbnails the 2x2 cover collage shows. */
@@ -14,6 +14,7 @@ function toFolder(row: Record<string, Scalar>): Folder {
       row.cover_asset_id === null ? undefined : String(row.cover_asset_id),
     // SQLite has no boolean type; the column holds 0 or 1.
     isPrivate: Number(row.is_private) === 1,
+    parentId: row.parent_id == null ? undefined : String(row.parent_id),
     createdAt: Number(row.created_at),
   };
 }
@@ -22,6 +23,8 @@ export async function createFolder(input: {
   name: string;
   isPrivate?: boolean;
   coverAssetId?: string;
+  /** Leave out for the top level of the library. */
+  parentId?: string | null;
 }): Promise<Folder> {
   const db = await getDatabase();
   const folder: Folder = {
@@ -29,22 +32,59 @@ export async function createFolder(input: {
     name: input.name,
     coverAssetId: input.coverAssetId,
     isPrivate: input.isPrivate ?? false,
+    parentId: input.parentId ?? undefined,
     createdAt: Date.now(),
   };
 
   await db.execute(
-    `INSERT INTO folders (id, name, cover_asset_id, is_private, created_at)
-     VALUES (?, ?, ?, ?, ?)`,
+    `INSERT INTO folders (id, name, cover_asset_id, is_private, parent_id, created_at)
+     VALUES (?, ?, ?, ?, ?, ?)`,
     [
       folder.id,
       folder.name,
       folder.coverAssetId ?? null,
       folder.isPrivate ? 1 : 0,
+      folder.parentId ?? null,
       folder.createdAt,
     ],
   );
 
   return folder;
+}
+
+/**
+ * Put a folder inside another, or back at the top level with null.
+ *
+ * Refuses to put a folder inside itself or inside one of its own
+ * descendants. That would cut the branch off from the top level -- it would
+ * still be in the table, reachable from nothing, and the recursive reads
+ * below would walk it in a circle. The check walks up from the destination:
+ * if this folder is anywhere above it, the move is the cycle.
+ */
+export async function setFolderParent(
+  id: string,
+  parentId: string | null,
+): Promise<void> {
+  if (parentId === id) throw new Error('a folder cannot hold itself');
+  const db = await getDatabase();
+
+  if (parentId !== null) {
+    const above = await db.execute(
+      `WITH RECURSIVE up(id, parent_id) AS (
+         SELECT id, parent_id FROM folders WHERE id = ?
+         UNION
+         SELECT f.id, f.parent_id FROM folders f JOIN up ON f.id = up.parent_id
+       )
+       SELECT 1 AS hit FROM up WHERE id = ?`,
+      [parentId, id],
+    );
+    if (above.rows.length > 0) throw new Error('a folder cannot hold itself');
+  }
+
+  await db.execute('UPDATE folders SET parent_id = ? WHERE id = ?', [
+    parentId,
+    id,
+  ]);
 }
 
 export async function renameFolder(id: string, name: string): Promise<void> {
@@ -103,61 +143,128 @@ export async function listFolders(): Promise<readonly Folder[]> {
 }
 
 /**
- * Every folder with the count and the handful of thumbnails the grid draws.
+ * Every folder, each with the names above it joined into a path.
  *
- * Two queries, not one per folder. The second one is where the window function
- * earns its place: ROW_NUMBER() OVER (PARTITION BY folder_id ...) numbers each
- * folder's assets independently, so filtering to rn <= 4 takes the newest four
- * of every folder in a single pass. The alternative -- a query per folder --
- * is the classic N+1, and it is what makes a gallery list feel slow once there
- * are a few dozen folders.
+ * For the lists that have to offer every folder at once, where a bare name
+ * is not enough: two folders called "Season 1" under different parents are
+ * the same word twice. Ordered by path, so a folder is followed by what is
+ * inside it.
+ *
+ * A folder orphaned by a parent that is no longer there cannot happen -- the
+ * column is SET NULL on delete, which lifts it to the top level -- so
+ * starting from the top level reaches everything.
+ */
+export async function listFolderTree(): Promise<readonly FolderPath[]> {
+  const db = await getDatabase();
+  const result = await db.execute(
+    `WITH RECURSIVE tree(id, path, depth) AS (
+       SELECT id, name, 0 FROM folders WHERE parent_id IS NULL
+       UNION
+       SELECT f.id, t.path || ' / ' || f.name, t.depth + 1
+         FROM folders f JOIN tree t ON f.parent_id = t.id
+     )
+     SELECT f.*, t.path AS path, t.depth AS depth
+       FROM folders f JOIN tree t ON t.id = f.id
+      ORDER BY t.path`,
+  );
+  return result.rows.map(row => ({
+    ...toFolder(row),
+    path: String(row.path),
+    depth: Number(row.depth),
+  }));
+}
+
+/**
+ * The folders directly inside [parentId] -- null for the top level -- each
+ * with what the grid draws it with.
+ *
+ * Counts and covers reach down the whole branch, not just the folder itself.
+ * A folder whose contents are all in subfolders holds plenty and would
+ * otherwise show "0 items" over four blank tiles. `descendants` is the
+ * recursive CTE that does it: it pairs every folder at this level with
+ * itself and with everything under it, so one pass answers for all of them.
+ *
+ * UNION rather than UNION ALL. setFolderParent will not create a loop, so
+ * there should be none to walk -- but a recursive CTE that meets one with
+ * UNION ALL never finishes, and a library that will not open is far worse
+ * than a duplicate row discarded.
+ *
+ * Two queries, not one per folder. The second one is where the window
+ * function earns its place: ROW_NUMBER() OVER (PARTITION BY ...) numbers
+ * each branch's assets independently, so filtering to rn <= 4 takes the
+ * newest four of every folder in a single pass. The alternative -- a query
+ * per folder -- is the classic N+1, and it is what makes a gallery list feel
+ * slow once there are a few dozen folders.
  *
  * The ordering inside each partition puts the chosen cover first, then falls
- * back to newest. COALESCE is there because `a.id = f.cover_asset_id` is NULL,
- * not 0, when no cover has been chosen.
+ * back to newest. The cover that counts is the one chosen on the folder at
+ * this level, which is why the join is on `d.root` rather than on the folder
+ * the asset is actually in. COALESCE is there because
+ * `a.id = f.cover_asset_id` is NULL, not 0, when no cover has been chosen.
  */
 export async function listFolderSummaries(
   filter: MediaFilter = 'all',
+  parentId: string | null = null,
 ): Promise<readonly FolderSummary[]> {
   const db = await getDatabase();
   const { sql: typeSql, params: typeParams } = filterClause(filter, 'a.type');
+  const parentSql = parentId === null ? 'parent_id IS NULL' : 'parent_id = ?';
+  const parentParams: Scalar[] = parentId === null ? [] : [parentId];
+
+  // A locked folder is not walked into. Counting its items into the folder
+  // above it, and drawing its thumbnails on that folder's cover, would put
+  // the contents of a locked folder on the library page -- which is the one
+  // thing locking it is for. It still appears in its parent as a row of its
+  // own, with a lock instead of a count.
+  const branch = `WITH RECURSIVE descendants(root, id) AS (
+       SELECT id, id FROM folders WHERE ${parentSql}
+       UNION
+       SELECT d.root, f.id
+         FROM folders f
+         JOIN descendants d ON f.parent_id = d.id
+        WHERE f.is_private = 0
+     )`;
 
   const foldersResult = await db.execute(
-    `SELECT f.*, COUNT(a.id) AS item_count
+    `${branch}
+     SELECT f.*,
+            (SELECT COUNT(*)
+               FROM assets a
+               JOIN descendants d ON d.id = a.folder_id
+              WHERE d.root = f.id${typeSql}) AS item_count,
+            (SELECT COUNT(*) FROM folders c WHERE c.parent_id = f.id)
+              AS child_count
        FROM folders f
-       -- The filter belongs in the ON clause, not a WHERE. On a LEFT JOIN a
-       -- WHERE would drop folders whose assets all fail the filter, instead
-       -- of showing them with a count of zero.
-       LEFT JOIN assets a
-         ON a.folder_id = f.id${typeSql}
-      GROUP BY f.id
+      WHERE f.${parentSql}
       ORDER BY f.created_at`,
-    typeParams,
+    [...parentParams, ...typeParams, ...parentParams],
   );
 
   const coversResult = await db.execute(
-    `SELECT folder_id, private_path FROM (
-       SELECT a.folder_id,
+    `${branch}
+     SELECT root, private_path FROM (
+       SELECT d.root AS root,
               -- A video's own file draws nothing; its thumbnail is a frame
               -- out of it. Falling back to the file keeps a video that has
               -- no thumbnail yet in the collage as the empty tile it was.
               COALESCE(a.thumb_path, a.private_path) AS private_path,
               ROW_NUMBER() OVER (
-                PARTITION BY a.folder_id
+                PARTITION BY d.root
                 ORDER BY COALESCE(a.id = f.cover_asset_id, 0) DESC,
                          a.imported_at DESC
               ) AS rn
          FROM assets a
-         JOIN folders f ON f.id = a.folder_id
+         JOIN descendants d ON d.id = a.folder_id
+         JOIN folders f ON f.id = d.root
         WHERE 1 = 1${typeSql}
      )
      WHERE rn <= ?`,
-    [...typeParams, COVER_SLOTS],
+    [...parentParams, ...typeParams, COVER_SLOTS],
   );
 
   const covers = new Map<string, string[]>();
   for (const row of coversResult.rows) {
-    const key = String(row.folder_id);
+    const key = String(row.root);
     const list = covers.get(key) ?? [];
     list.push(String(row.private_path));
     covers.set(key, list);
@@ -166,6 +273,7 @@ export async function listFolderSummaries(
   return foldersResult.rows.map(row => ({
     ...toFolder(row),
     itemCount: Number(row.item_count),
+    childCount: Number(row.child_count),
     coverPaths: covers.get(String(row.id)) ?? [],
   }));
 }

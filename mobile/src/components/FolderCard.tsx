@@ -1,9 +1,30 @@
 import React from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Folder } from '../services/library';
+import type { StringKey } from '../i18n/strings';
 import { colors, fontSize, radius, spacing } from '../theme';
 
 const COVER_SLOTS = 4;
+
+/**
+ * What a folder holds, in one line: the subfolders, when there are any, and
+ * then the items in it and everything under it.
+ *
+ * Here rather than in each screen because the library grid and the folder
+ * screen's list of subfolders have to read the same, and because the count
+ * means nothing without the word that goes with it.
+ */
+export function folderCountLabel(
+  folder: { itemCount: number; childCount: number },
+  t: (key: StringKey, vars?: Record<string, string>) => string,
+): string {
+  const items = t('library.folderCount', { count: String(folder.itemCount) });
+  if (folder.childCount === 0) return items;
+  return t('library.folderCountNested', {
+    folders: String(folder.childCount),
+    items,
+  });
+}
 
 /**
  * Folder card: its cover, name and count, with a lock badge when private.

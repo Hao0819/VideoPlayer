@@ -30,8 +30,16 @@ export {
   setFolderPrivate,
   deleteFolder,
   listFolders,
+  listFolderTree,
+  setFolderParent,
   listFolderSummaries,
   countUncategorised,
 } from './folders';
 
-export type { Folder, Asset, FolderSummary, MediaFilter } from './types';
+export type {
+  Folder,
+  Asset,
+  FolderPath,
+  FolderSummary,
+  MediaFilter,
+} from './types';

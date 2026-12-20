@@ -17,6 +17,11 @@ export type Folder = {
    */
   coverAssetId?: string;
   isPrivate: boolean;
+  /**
+   * The folder this one sits in. Undefined is the top level of the library,
+   * the same way an asset with no folderId is Uncategorised.
+   */
+  parentId?: string;
   createdAt: number;
 };
 
@@ -42,9 +47,24 @@ export type Asset = {
 
 /** A folder plus what the library grid needs to draw it. */
 export type FolderSummary = Folder & {
+  /**
+   * Items in this folder and in every folder under it. A folder that holds
+   * nothing but subfolders would otherwise read as empty, which is the one
+   * thing the count must not say.
+   */
   itemCount: number;
+  /** How many folders sit directly inside this one. */
+  childCount: number;
   /** Up to four asset paths for the 2x2 cover collage, newest first. */
   coverPaths: readonly string[];
+};
+
+/** A folder with where it sits, for a list that has to show every level. */
+export type FolderPath = Folder & {
+  /** The names from the top down, joined: "Anime / Season 2". */
+  path: string;
+  /** 0 at the top level. */
+  depth: number;
 };
 
 /**

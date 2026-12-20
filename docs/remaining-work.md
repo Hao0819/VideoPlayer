@@ -426,3 +426,42 @@ after the target rather than seconds past it. If a TS stops playing, set
 A damaged stream (22242, about 1.9 MB of garbage at the end and stray bytes
 inside) is scanned by resynchronising on three 0x47 in a row; whether that
 file ends up seekable is untested.
+
+## Folders inside folders (written 2026-12-20, not yet seen running)
+
+`folders.parent_id`, migration 4, null for the top level the way a null
+`folder_id` on an asset is Uncategorised. SET NULL on delete, to match what
+deleting a folder does to its assets: its subfolders come back up to the top
+level rather than disappearing with everything in them.
+
+`listFolderSummaries(filter, parentId)` lists one level. Counts and covers
+reach down the whole branch through a recursive CTE, so a folder holding
+nothing but subfolders does not read as empty -- **except through a locked
+folder, which the CTE does not walk into**: counting a locked folder's items
+into the folder above it, and drawing its thumbnails on that folder's cover,
+would put its contents on the library page, which is what locking it is for.
+
+`setFolderParent` refuses to put a folder inside itself or inside one of its
+own descendants, which would cut the branch off from the top level where
+nothing could reach it again. The move sheet also hides those destinations,
+but the guard in the query is what makes it true.
+
+The move sheet lists every folder at once by full path rather than walking
+down a level at a time: a destination three levels deep would otherwise be
+three taps away from a sheet whose whole job is one tap. The import
+destination picker lists paths for the same reason.
+
+`useFolderUnlock` came out of LibraryScreen so the folder screen can use it:
+a locked folder listed inside another would otherwise have opened on a tap
+with nothing asked.
+
+Checked on the PC against synthetic databases with node:sqlite, not on the
+phone: the whole migration chain on a fresh database and on one at version 3
+holding rows (existing folders come out at the top level, assets untouched,
+the foreign key enforced, deleting a parent lifts its child and drops its
+assets to Uncategorised); descendant counts, covers and the filter; the
+locked-folder exclusion; and the cycle guard in all three directions.
+
+**Not checked:** any of it on the phone, and the look of the subfolder rows.
+Nothing re-sorts a folder's subfolders -- they come out in creation order,
+like the library.

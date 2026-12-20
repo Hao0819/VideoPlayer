@@ -42,6 +42,7 @@ const en = {
   'library.foldersSection': 'Folders',
   'library.newFolderAction': 'New',
   'library.folderCount': '{count} items',
+  'library.folderCountNested': '{folders} folders \u00b7 {items}',
   'library.uncategorised': 'Uncategorised',
   'library.lockedFolder': 'Private folder',
   'library.lockedTitle': 'Locked folder',
@@ -59,6 +60,7 @@ const en = {
   'library.noResults': 'Nothing matches that name.',
 
   // 2 New folder
+  'newFolder.inside': 'Inside \u201C{name}\u201D',
   'newFolder.title': 'New folder',
   'newFolder.nameLabel': 'Folder name',
   'newFolder.namePlaceholder': 'Family gathering',
@@ -77,6 +79,11 @@ const en = {
 
   // 4 Move to folder
   'moveTo.title': 'Move to folder',
+  'moveTo.folderTitle': 'Move folder',
+  'moveTo.folderSubtitle': 'Choose where \u201C{name}\u201D goes.',
+  'moveTo.top': 'Top level',
+  'moveTo.moveFolderHere': 'Move here',
+  'moveTo.intoSelf': 'A folder cannot go inside itself.',
   'moveTo.subtitle': '{count} items selected',
   'moveTo.newFolder': '+ New folder',
   'moveTo.moveHere': 'Move here',
@@ -106,6 +113,8 @@ const en = {
   'folder.lockUnavailable':
     'The phone will not verify anyone right now, so this folder would not reopen. It reported: {reason}',
   'folder.reverse': 'Reverse the order',
+  'folder.newSubfolder': 'New folder in here',
+  'folder.moveFolder': 'Move this folder\u2026',
   'folder.sortByName': 'Sort by file name',
   'folder.sortedByName': 'Sorted by file name.',
   'folder.sortFailed': 'Could not sort this folder.',
@@ -120,7 +129,7 @@ const en = {
   'folder.deleteFolder': 'Delete folder',
   'folder.deleteFolderTitle': 'Delete "{name}"?',
   'folder.deleteFolderBody':
-    'Only the folder goes. Everything inside it moves to Uncategorised; no file is deleted.',
+    'Only the folder goes. Its items move to Uncategorised and any folders inside it move to the top level; no file is deleted.',
   'folder.deleteFolderConfirm': 'Delete the folder',
   'folder.deleteFolderFailed': 'Could not delete the folder.',
   'folder.exporting': 'Copying back to the gallery...',
@@ -335,6 +344,7 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'library.foldersSection': '文件夹',
   'library.newFolderAction': '新建',
   'library.folderCount': '{count} 项',
+  'library.folderCountNested': '{folders} 个文件夹 \u00b7 {items}',
   'library.uncategorised': '未分类',
   'library.lockedFolder': '私密文件夹',
   'library.lockedTitle': '已加锁的文件夹',
@@ -351,6 +361,7 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'library.resultsSection': '搜索结果',
   'library.noResults': '没有匹配这个名字的文件。',
 
+  'newFolder.inside': '建在「{name}」里面',
   'newFolder.title': '新建文件夹',
   'newFolder.nameLabel': '文件夹名称',
   'newFolder.namePlaceholder': '家庭聚会',
@@ -366,6 +377,11 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
 
 
   'moveTo.title': '移动到文件夹',
+  'moveTo.folderTitle': '移动文件夹',
+  'moveTo.folderSubtitle': '选择「{name}」要放到哪里。',
+  'moveTo.top': '最上层',
+  'moveTo.moveFolderHere': '移到这里',
+  'moveTo.intoSelf': '文件夹不能放进它自己里面。',
   'moveTo.subtitle': '已选 {count} 项',
   'moveTo.newFolder': '+ 新建文件夹',
   'moveTo.moveHere': '移动到这里',
@@ -393,6 +409,8 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'folder.lockUnavailable':
     '手机现在不肯验证任何人,加了锁就打不开了。它给出的原因是:{reason}',
   'folder.reverse': '反转顺序',
+  'folder.newSubfolder': '在这里新建文件夹',
+  'folder.moveFolder': '移动这个文件夹…',
   'folder.sortByName': '按文件名排序',
   'folder.sortedByName': '已按文件名排序。',
   'folder.sortFailed': '这个文件夹排序失败。',
@@ -407,7 +425,7 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'folder.deleteFolder': '删除文件夹',
   'folder.deleteFolderTitle': '删除「{name}」?',
   'folder.deleteFolderBody':
-    '只删文件夹本身。里面的内容会回到「未分类」,不会删掉任何文件。',
+    '只删文件夹本身。里面的文件会回到「未分类」,里面的文件夹会回到最上层,不会删掉任何文件。',
   'folder.deleteFolderConfirm': '删除文件夹',
   'folder.deleteFolderFailed': '删除文件夹失败。',
   'folder.exporting': '正在复制回相册…',

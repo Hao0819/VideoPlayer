@@ -17,7 +17,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { NoticeCard } from '../components/NoticeCard';
 import { ThumbnailGrid } from '../components/ThumbnailGrid';
 import { useI18n } from '../i18n/I18nProvider';
-import { listFolders, type Folder } from '../db';
+import { listFolderTree, type FolderPath } from '../db';
 import { loadMedia, type MediaItem } from '../services/mediaLibrary';
 import type { RootStackParamList } from '../navigation/types';
 import {
@@ -84,8 +84,10 @@ export function PickerScreen() {
    */
   const [selected, setSelected] = useState<readonly string[]>([]);
 
-  const [folders, setFolders] = useState<readonly Folder[]>([]);
-  const [destination, setDestination] = useState<Folder | null>(null);
+  const [folders, setFolders] = useState<readonly FolderPath[]>([]);
+  // Listed by path, not by name: now that a folder can sit inside another,
+  // two of them called "Season 1" are the same word twice.
+  const [destination, setDestination] = useState<FolderPath | null>(null);
   const [choosingFolder, setChoosingFolder] = useState(false);
   const [deleteOriginals, setDeleteOriginals] = useState(true);
 
@@ -176,7 +178,7 @@ export function PickerScreen() {
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
-      listFolders()
+      listFolderTree()
         .then(next => {
           if (!cancelled) setFolders(next);
         })
@@ -366,7 +368,7 @@ export function PickerScreen() {
       </View>
     ) : null;
 
-  const destinationName = destination?.name ?? t('library.uncategorised');
+  const destinationName = destination?.path ?? t('library.uncategorised');
 
   return (
     <View style={styles.root}>
@@ -470,7 +472,7 @@ export function PickerScreen() {
                 style={styles.sheetRow}
                 accessibilityRole="button">
                 <Text style={styles.sheetRowLabel} numberOfLines={1}>
-                  {folder.name}
+                  {folder.path}
                 </Text>
                 {destination?.id === folder.id ? (
                   <Text style={styles.sheetTick}>✓</Text>

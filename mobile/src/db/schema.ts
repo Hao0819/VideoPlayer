@@ -75,6 +75,25 @@ const MIGRATIONS: ReadonlyArray<readonly string[]> = [
   // is tried again on the next read -- cheap, and it starts working if a
   // decoder for that format ever arrives.
   ['ALTER TABLE assets ADD COLUMN thumb_path TEXT'],
+
+  // 3 -> 4: a folder inside a folder.
+  //
+  // Null is the top level, the same way a null folder_id on an asset is
+  // Uncategorised. Every existing folder gets null, so a library that has
+  // never nested anything reads exactly as it did.
+  //
+  // SET NULL, to match what deleting a folder does to its assets: deleting a
+  // folder is a filing decision, not a decision to destroy what is filed in
+  // it, so its subfolders come back up to the top level rather than
+  // disappearing with everything inside them.
+  //
+  // SQLite only allows a REFERENCES clause on an added column when the
+  // default is NULL, which this is.
+  [
+    `ALTER TABLE folders ADD COLUMN parent_id TEXT
+       REFERENCES folders (id) ON DELETE SET NULL`,
+    'CREATE INDEX idx_folders_parent ON folders (parent_id)',
+  ],
 ];
 
 /** The version a fresh or fully migrated database reports. */

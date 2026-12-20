@@ -11,7 +11,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useI18n } from '../i18n/I18nProvider';
-import { listFolders, moveAssets, type Folder } from '../db';
+import {
+  listFolderTree,
+  moveAssets,
+  setFolderParent,
+  type FolderPath,
+} from '../db';
 import { ActionSheet, type SheetAction } from '../components/ActionSheet';
 import { copyAssets } from '../services/assetActions';
 import { UNCATEGORISED_ID } from '../services/library';
@@ -21,11 +26,19 @@ import type { RootStackParamList } from '../navigation/types';
 type Props = NativeStackScreenProps<RootStackParamList, 'MoveTo'>;
 
 /**
- * 4 Move to folder.
+ * 4 Move to folder, for items or for a folder.
  *
  * A destination is picked and the move happens at once: there is no confirm
  * button, because picking the folder is the decision and a move is undone by
- * moving back.
+ * moving back. Items are asked move-or-copy afterwards; a folder is not,
+ * because copying one would have to mean copying everything in it, and that
+ * is not what anyone filing a folder is asking for.
+ *
+ * Every folder is listed at once, each by its full path rather than its
+ * name, instead of making the list something to walk down a level at a time.
+ * Two folders called "Season 1" under different parents are the same word
+ * twice, and a destination three levels down would otherwise be three taps
+ * away from a sheet whose whole job is one tap.
  *
  * Creating a folder here reuses the NewFolder sheet rather than growing a
  * second name field. This screen re-reads its list whenever it regains focus,
@@ -33,10 +46,12 @@ type Props = NativeStackScreenProps<RootStackParamList, 'MoveTo'>;
  */
 export function MoveToScreen({ route, navigation }: Props) {
   const insets = useSafeAreaInsets();
-  const { assetIds, fromFolderId } = route.params;
+  const { assetIds, fromFolderId, moveFolderId } = route.params;
   const { t } = useI18n();
 
-  const [folders, setFolders] = useState<readonly Folder[]>([]);
+  const [folders, setFolders] = useState<readonly FolderPath[]>([]);
+  /** The folder being moved, when one is. Its name heads the sheet. */
+  const [movingName, setMovingName] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -44,11 +59,41 @@ export function MoveToScreen({ route, navigation }: Props) {
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
-      listFolders()
+      listFolderTree()
         .then(next => {
           if (cancelled) return;
-          // The folder the items are in is not a destination.
-          setFolders(next.filter(folder => folder.id !== fromFolderId));
+          setMovingName(
+            next.find(folder => folder.id === moveFolderId)?.name ?? '',
+          );
+
+          // A folder cannot be moved into itself or into anything inside
+          // it: that would cut the branch off from the top level, where
+          // nothing could ever reach it again. Walking up from each
+          // candidate is enough to find out, and the tree is small.
+          const parents = new Map(
+            next.map(folder => [folder.id, folder.parentId]),
+          );
+          const underMoved = (id: string): boolean => {
+            for (
+              let at: string | undefined = id;
+              at !== undefined;
+              at = parents.get(at)
+            ) {
+              if (at === moveFolderId) return true;
+            }
+            return false;
+          };
+
+          setFolders(
+            next.filter(folder => {
+              // Where the items already are, or the folder already is.
+              if (folder.id === fromFolderId) return false;
+              if (moveFolderId !== undefined && underMoved(folder.id)) {
+                return false;
+              }
+              return true;
+            }),
+          );
           setLoading(false);
         })
         .catch(() => {
@@ -59,7 +104,7 @@ export function MoveToScreen({ route, navigation }: Props) {
       return () => {
         cancelled = true;
       };
-    }, [fromFolderId]),
+    }, [fromFolderId, moveFolderId]),
   );
 
   /**
@@ -76,9 +121,20 @@ export function MoveToScreen({ route, navigation }: Props) {
     (folderId: string | null, name: string) => {
       if (busy) return;
       setFailed(false);
-      setPending({ id: folderId, name });
+      if (moveFolderId === undefined) {
+        setPending({ id: folderId, name });
+        return;
+      }
+      // A folder goes straight away: there is no copy to choose between.
+      setBusy(true);
+      setFolderParent(moveFolderId, folderId)
+        .then(() => navigation.goBack())
+        .catch(() => {
+          setFailed(true);
+          setBusy(false);
+        });
     },
-    [busy],
+    [busy, moveFolderId, navigation],
   );
 
   /**
@@ -122,9 +178,15 @@ export function MoveToScreen({ route, navigation }: Props) {
         styles.content,
         { paddingBottom: insets.bottom + spacing.xl },
       ]}>
-      <Text style={styles.title}>{t('moveTo.title')}</Text>
+      <Text style={styles.title}>
+        {moveFolderId === undefined
+          ? t('moveTo.title')
+          : t('moveTo.folderTitle')}
+      </Text>
       <Text style={styles.subtitle}>
-        {t('moveTo.subtitle', { count: String(assetIds.length) })}
+        {moveFolderId === undefined
+          ? t('moveTo.subtitle', { count: String(assetIds.length) })
+          : t('moveTo.folderSubtitle', { name: movingName })}
       </Text>
 
       {failed ? <Text style={styles.error}>{t('moveTo.failed')}</Text> : null}
@@ -135,25 +197,44 @@ export function MoveToScreen({ route, navigation }: Props) {
         </View>
       ) : null}
 
-      {!loading && fromFolderId !== UNCATEGORISED_ID ? (
+      {/*
+        Out of every folder. For items that is Uncategorised, which is where
+        an asset with no folder lives; for a folder it is the top level of
+        the library. Both are "folder_id is null", and they are the same
+        choice -- but calling a folder "Uncategorised" would be wrong, since
+        a folder is never in that bucket.
+      */}
+      {!loading &&
+      (moveFolderId !== undefined || fromFolderId !== UNCATEGORISED_ID) ? (
         <Pressable
-          onPress={() => moveTo(null, t('library.uncategorised'))}
+          onPress={() =>
+            moveTo(
+              null,
+              moveFolderId === undefined
+                ? t('library.uncategorised')
+                : t('moveTo.top'),
+            )
+          }
           disabled={busy}
           style={styles.row}
           accessibilityRole="button">
-          <Text style={styles.rowLabel}>{t('library.uncategorised')}</Text>
+          <Text style={styles.rowLabel}>
+            {moveFolderId === undefined
+              ? t('library.uncategorised')
+              : t('moveTo.top')}
+          </Text>
         </Pressable>
       ) : null}
 
       {folders.map(folder => (
         <Pressable
           key={folder.id}
-          onPress={() => moveTo(folder.id, folder.name)}
+          onPress={() => moveTo(folder.id, folder.path)}
           disabled={busy}
           style={styles.row}
           accessibilityRole="button">
           <Text style={styles.rowLabel} numberOfLines={1}>
-            {folder.name}
+            {folder.path}
           </Text>
         </Pressable>
       ))}

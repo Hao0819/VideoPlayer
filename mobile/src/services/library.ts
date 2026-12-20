@@ -28,7 +28,10 @@ export const UNCATEGORISED_ID = '__uncategorised__';
 export type Folder = {
   id: string;
   name: string;
+  /** Items in it and in everything under it. */
   itemCount: number;
+  /** How many folders are directly inside it. Zero for Uncategorised. */
+  childCount: number;
   /** A private folder; opening it requires biometric unlock */
   locked: boolean;
   /**
@@ -88,6 +91,7 @@ function toFolder(summary: FolderSummary): Folder {
     id: summary.id,
     name: summary.name,
     itemCount: summary.itemCount,
+    childCount: summary.childCount,
     locked: summary.isPrivate,
     // A locked folder shows no thumbnails at all. The lock badge used to sit
     // on top of four pictures of what it was meant to be keeping shut.
@@ -128,6 +132,7 @@ export async function loadLibrary(
       id: UNCATEGORISED_ID,
       name: '',
       itemCount: uncategorised,
+      childCount: 0,
       locked: false,
       coverUris: [],
       hasCover: false,
@@ -207,18 +212,31 @@ export async function searchLibrary(
   return assets.map(toMediaItem);
 }
 
+/**
+ * What is in a folder: the folders inside it, and its own items.
+ *
+ * Only its own items. A subfolder's contents are shown by opening it, the
+ * way every file list works -- the counts on the subfolder's card already
+ * say how much is down there. Uncategorised holds no folders: it is the
+ * absence of a folder, so nothing can be filed under it.
+ */
 export async function loadFolderContents(folderId: string): Promise<{
+  folders: readonly Folder[];
   items: readonly MediaItem[];
   videoCount: number;
   photoCount: number;
 }> {
   const key = folderId === UNCATEGORISED_ID ? null : folderId;
-  const [assets, counts] = await Promise.all([
+  const [assets, counts, children] = await Promise.all([
     listAssets({ folderId: key, limit: EVERYTHING }),
     countByTypeInFolder(key),
+    key === null
+      ? Promise.resolve([] as readonly FolderSummary[])
+      : listFolderSummaries('all', key),
   ]);
 
   return {
+    folders: children.map(toFolder),
     items: assets.map(toMediaItem),
     videoCount: counts.videoCount,
     photoCount: counts.photoCount,
