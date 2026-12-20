@@ -25,6 +25,7 @@ import {
 } from './src/services/sharedMedia';
 import type { SharedIntake } from './src/services/sharedMedia';
 import type { RootStackParamList } from './src/navigation/types';
+import { reclaimSpace } from './src/services/storage';
 import { colors } from './src/theme';
 
 /** Dark theme, from the design's visual spec */
@@ -68,6 +69,22 @@ function App(props: unknown) {
   }
 
   const navigatorReady = useRef(false);
+
+  /**
+   * Clear what earlier runs left behind, once, at start.
+   *
+   * Not while a share is waiting: that import is about to unpack into the
+   * very directory the sweep empties, and the two racing would delete files
+   * the import is still copying. A share that arrives later is safe, because
+   * by then this has long finished.
+   */
+  useEffect(() => {
+    const intake = pending.current;
+    if (intake && !isEmptyIntake(intake)) return;
+    reclaimSpace().catch(() => {
+      // Housekeeping. Nothing above it should ever notice it failed.
+    });
+  }, []);
 
   const flush = useCallback(() => {
     if (!navigatorReady.current || !navigationRef.isReady()) return;

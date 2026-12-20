@@ -2,9 +2,11 @@ import {
   copyFile,
   exists,
   mkdir,
+  stat,
   unlink,
 } from '@dr.pogodin/react-native-fs';
 import { CameraRoll } from '@react-native-camera-roll/camera-roll';
+import { sidecarsOf } from './storage';
 import {
   deleteAssets as deleteAssetRows,
   getAssets,
@@ -158,11 +160,30 @@ export async function copyAssets(
 }
 
 /**
+ * How big a stored file is, or null when it cannot be read.
+ *
+ * Asked of the file rather than the database row, so it is right for
+ * something played from outside the library and for a row imported before
+ * sizes were recorded.
+ */
+export async function fileSize(path: string): Promise<number | null> {
+  try {
+    return Number((await stat(path)).size);
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Delete items from the app for good.
  *
  * The file goes first and the row only once it is gone. The other order
  * leaves a file nothing points at: invisible, and still taking up the space.
  * A file already missing is not a failure -- the row should go either way.
+ *
+ * The thumbnail and the keyframe index go with it. They used to be left
+ * behind, so deleting a video freed the video's own bytes and nothing else,
+ * and the leftovers had no row to find them by again.
  *
  * There is no undo. Where the original was deleted from the gallery at
  * import, this is the only copy, which is why the screen asks first.
@@ -178,6 +199,12 @@ export async function deleteAssets(
     try {
       if (await exists(asset.privatePath)) {
         await unlink(asset.privatePath);
+      }
+      // After the media file, and never in its place: a sidecar that will
+      // not go is not a reason to keep the item. reclaimSpace picks up
+      // anything missed here on the next start.
+      for (const sidecar of sidecarsOf(asset.privatePath, asset.thumbPath)) {
+        await unlink(sidecar).catch(() => {});
       }
       removable.push(asset.id);
     } catch {

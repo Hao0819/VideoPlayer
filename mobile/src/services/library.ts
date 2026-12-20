@@ -119,8 +119,12 @@ export async function loadLibrary(
 
   // Uncategorised appears only when it holds something. An empty row for a
   // folder the user never made would just be noise.
+  //
+  // First, not last. Everything imported without a folder lands in it, so it
+  // is the one that gets opened most, and below a long list of folders that
+  // meant scrolling to the bottom every time.
   if (uncategorised > 0) {
-    folders.push({
+    folders.unshift({
       id: UNCATEGORISED_ID,
       name: '',
       itemCount: uncategorised,

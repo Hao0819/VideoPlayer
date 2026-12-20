@@ -15,8 +15,12 @@ type Props = {
   /** The area the content fills, measured by the caller. */
   width: number;
   height: number;
-  /** A single tap, handed straight on. */
-  onTap: () => void;
+  /**
+   * A single tap, handed straight on, with where it landed: pixels from the
+   * left edge of the content. The caller needs that to tell one side of the
+   * video from the other.
+   */
+  onTap: (x: number) => void;
   /** Called when the content starts or stops being zoomed in. */
   onZoomChange?: (zoomed: boolean) => void;
   /** Put back to 1x whenever this changes. */
@@ -36,8 +40,9 @@ const clamp = (value: number, low: number, high: number) =>
  * move onto this later -- it is not moved here, because photo zoom has just
  * been got working and this change has no business risking it.
  *
- * It deliberately claims no double tap. The player reads one itself, as a
- * pause, and a second opinion about what two taps mean would take that away.
+ * It deliberately claims no double tap. The player reads one itself -- a
+ * pause or a jump, depending on which side was hit -- and a second opinion
+ * about what two taps mean would take that away.
  */
 export function ZoomableSurface({
   width,
@@ -159,7 +164,10 @@ export function ZoomableSurface({
 
     // Every tap, including each half of a double tap. What two of them mean
     // is the caller's business, not this component's.
-    const tap = Gesture.Tap().numberOfTaps(1).onEnd(onTap).runOnJS(true);
+    const tap = Gesture.Tap()
+      .numberOfTaps(1)
+      .onEnd(event => onTap(event.x))
+      .runOnJS(true);
 
     return Gesture.Exclusive(Gesture.Simultaneous(pinch, pan), tap);
   }, [apply, height, limit, onTap, reset, width, zoomedIn]);
@@ -171,7 +179,7 @@ export function ZoomableSurface({
         accessible
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
-        onAccessibilityTap={onTap}>
+        onAccessibilityTap={() => onTap(width / 2)}>
         <Animated.View
           style={[
             StyleSheet.absoluteFill,

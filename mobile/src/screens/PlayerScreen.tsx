@@ -44,6 +44,8 @@ import {
   unlockOrientation,
 } from '../services/screenOrientation';
 import { MIN_TOUCH, colors, fontSize, radius, spacing } from '../theme';
+import { formatBytes } from '../format';
+import { fileSize } from '../services/assetActions';
 import type { MediaItem } from '../services/mediaLibrary';
 import type { RootStackParamList } from '../navigation/types';
 
@@ -77,6 +79,20 @@ const clamp = (value: number) => Math.min(1, Math.max(0, value));
  * first half of a double one.
  */
 const DOUBLE_TAP_MS = 280;
+
+/**
+ * What a double tap on the video does, by where it landed.
+ *
+ * The outer two fifths of the width jump; the fifth in the middle keeps the
+ * pause this used to do everywhere. Back is the shorter jump because it is
+ * what gets used after missing a line of speech, where ten seconds is too far.
+ */
+const BACK_SECONDS = 5;
+const FORWARD_SECONDS = 10;
+/** How much of the width, at each edge, jumps rather than pauses. */
+const JUMP_EDGE = 0.4;
+/** How long the arrows stay up after a jump. */
+const JUMP_SHOWN_MS = 700;
 
 /** Seconds as m:ss, or h:mm:ss once it runs past an hour. */
 function formatTime(seconds: number): string {
@@ -178,6 +194,10 @@ export function PlayerScreen({ route, navigation }: Props) {
   const [note, setNote] = useState<string | null>(null);
   /** Whether this file is a transport stream, which is what can be converted. */
   const [isTs, setIsTs] = useState(false);
+  /** The jump a double tap just made, shown over the video for a moment. */
+  const [jumped, setJumped] = useState<number | null>(null);
+  /** Where the file is, once the menu has been asked. Null while it is not. */
+  const [fileInfo, setFileInfo] = useState<string | null>(null);
 
   // PanResponder is built once and keeps the closure it was built with, so
   // everything the gesture reads lives in a ref that follows the state.
@@ -193,9 +213,13 @@ export function PlayerScreen({ route, navigation }: Props) {
   const pausedRef = useRef(false);
   /** When the picture last followed the thumb during a drag. */
   const lastLiveSeekRef = useRef(0);
+  /** Where playback is, for the jump, which runs from a memoised callback. */
+  const positionRef = useRef(0);
+  const jumpTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   scrubbingRef.current = scrubbing;
   durationRef.current = duration;
+  positionRef.current = position;
   pausedRef.current = paused;
   trackWidthRef.current = trackWidth;
 
@@ -205,6 +229,25 @@ export function PlayerScreen({ route, navigation }: Props) {
   // a real folder row, and Uncategorised is the absence of one; moving and
   // setting a cover both need the database row, which something played from
   // outside the library does not have.
+  /**
+   * Put the file's name, size and path on screen.
+   *
+   * The size is read from the file rather than the database row, so it is
+   * right for something played from outside the library too, and so a row
+   * whose size was never recorded still shows one. A read that fails leaves
+   * the size unknown rather than the whole card unshown: the path is what
+   * was asked for.
+   */
+  const showFileInfo = useCallback(() => {
+    const path = uri.startsWith('file://') ? uri.slice('file://'.length) : uri;
+    const name = title ?? path.split('/').pop() ?? '';
+    const say = (size: string) =>
+      setFileInfo(t('player.fileInfoBody', { name, size, path }));
+    fileSize(path).then(size =>
+      say(size === null ? t('player.fileInfoUnknown') : formatBytes(size)),
+    );
+  }, [t, title, uri]);
+
   const menuActions: SheetAction[] = [];
   if (assetId && folderId && folderId !== UNCATEGORISED_ID) {
     menuActions.push({
@@ -242,6 +285,14 @@ export function PlayerScreen({ route, navigation }: Props) {
     });
   }
 
+  menuActions.push({
+    label: t('player.fileInfo'),
+    onPress: () => {
+      setMenuOpen(false);
+      showFileInfo();
+    },
+  });
+
   if (assetId && folderId) {
     menuActions.push({
       label: t('player.moveTo'),
@@ -254,6 +305,7 @@ export function PlayerScreen({ route, navigation }: Props) {
       },
     });
   }
+
 
   useEffect(() => {
     let live = true;
@@ -411,26 +463,69 @@ export function PlayerScreen({ route, navigation }: Props) {
   useEffect(
     () => () => {
       if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
+      if (jumpTimerRef.current) clearTimeout(jumpTimerRef.current);
     },
     [],
   );
 
   /**
-   * One tap works the controls, two pause.
+   * Jump [delta] seconds from where playback is now, for a double tap.
+   *
+   * Measured from the ref rather than from the last jump, so two taps in a
+   * row move twice -- but each starts from what onProgress last reported, so
+   * tapping faster than a quarter of a second apart lands twice in the same
+   * place. Clamped to the file: a jump past the end would end it, which is
+   * not what someone skipping forward asked for.
+   */
+  const seekBy = useCallback((delta: number) => {
+    const total = durationRef.current;
+    if (total <= 0) return;
+    const target = Math.min(total - 0.5, Math.max(0, positionRef.current + delta));
+    videoRef.current?.seek(target);
+    lastSeekRef.current = { target, at: Date.now() };
+    setPosition(target);
+    positionRef.current = target;
+    setEnded(false);
+    setJumped(delta);
+    if (jumpTimerRef.current) clearTimeout(jumpTimerRef.current);
+    jumpTimerRef.current = setTimeout(() => {
+      jumpTimerRef.current = null;
+      setJumped(null);
+    }, JUMP_SHOWN_MS);
+  }, []);
+
+  /**
+   * One tap works the controls; two jump, or pause in the middle.
    *
    * A single tap brings the controls up and the pause button with them, which
-   * is where pausing lives; a double tap pauses outright. Showing them does
-   * not wait on the double-tap window, so the first tap answers at once;
-   * only hiding waits, since that tap may yet turn out to be the first of a
-   * pair and hiding the controls underneath a pause would be the wrong half.
+   * is where pausing lives; a double tap on either side jumps, and one in the
+   * middle pauses outright, which is what a double tap did everywhere before
+   * the jumps were added. Showing the controls does not wait on the
+   * double-tap window, so the first tap answers at once; only hiding waits,
+   * since that tap may yet turn out to be the first of a pair and hiding the
+   * controls underneath a pause would be the wrong half.
+   *
+   * The width is read from state rather than the tap, because a tap only
+   * says where it landed, not how wide the thing it landed on is. Before the
+   * surface has been measured every tap counts as the middle, which is the
+   * behaviour this had all along.
    */
-  const onSurfacePress = useCallback(() => {
+  const onSurfacePress = useCallback((x: number) => {
     const now = Date.now();
     if (now - lastTapRef.current < DOUBLE_TAP_MS) {
       lastTapRef.current = 0;
       if (hideTimerRef.current) {
         clearTimeout(hideTimerRef.current);
         hideTimerRef.current = null;
+      }
+      const width = surface.width;
+      if (width > 0 && x < width * JUMP_EDGE) {
+        seekBy(-BACK_SECONDS);
+        return;
+      }
+      if (width > 0 && x > width * (1 - JUMP_EDGE)) {
+        seekBy(FORWARD_SECONDS);
+        return;
       }
       togglePlay();
       setControlsVisible(true);
@@ -445,7 +540,7 @@ export function PlayerScreen({ route, navigation }: Props) {
       hideTimerRef.current = null;
       setControlsVisible(false);
     }, DOUBLE_TAP_MS);
-  }, [controlsVisible, togglePlay]);
+  }, [controlsVisible, seekBy, surface.width, togglePlay]);
 
   const onTrackLayout = useCallback((e: LayoutChangeEvent) => {
     setTrackWidth(e.nativeEvent.layout.width);
@@ -493,6 +588,7 @@ export function PlayerScreen({ route, navigation }: Props) {
     setPosition(target);
     setEnded(false);
   }, []);
+
 
   const panResponder = useMemo(
     () =>
@@ -630,6 +726,18 @@ export function PlayerScreen({ route, navigation }: Props) {
         </View>
       ) : null}
 
+      {fileInfo !== null ? (
+        <Pressable
+          style={styles.infoCard}
+          onPress={() => setFileInfo(null)}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.done')}>
+          <Text style={styles.infoPath} selectable>
+            {fileInfo}
+          </Text>
+        </Pressable>
+      ) : null}
+
       {upNext.length > 0 ? (
         <Text style={styles.sectionTitle}>{t('player.upNext')}</Text>
       ) : null}
@@ -704,6 +812,26 @@ export function PlayerScreen({ route, navigation }: Props) {
             progressUpdateInterval={250}
           />
         </ZoomableSurface>
+
+        {/*
+          What the last double tap did, for the moment after it. Without it a
+          jump is indistinguishable from the video having glitched, and there
+          is nothing else on screen that says which side was hit.
+        */}
+        {jumped !== null ? (
+          <View
+            pointerEvents="none"
+            style={[
+              styles.jump,
+              jumped < 0 ? styles.jumpLeft : styles.jumpRight,
+            ]}>
+            <Text style={styles.jumpText}>
+              {jumped < 0
+                ? t('player.jumpBack', { seconds: String(-jumped) })
+                : t('player.jumpForward', { seconds: String(jumped) })}
+            </Text>
+          </View>
+        ) : null}
 
         {failed ? (
           <View style={styles.failure}>
@@ -987,6 +1115,27 @@ const styles = StyleSheet.create({
   fullscreenGlyphOn: {
     color: colors.accent,
   },
+  // Set in from the edge it belongs to rather than centred, so it says which
+  // half of the video was tapped as well as what happened.
+  jump: {
+    position: 'absolute',
+    top: '45%',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: 999,
+    backgroundColor: colors.scrim,
+  },
+  jumpLeft: {
+    left: spacing.xl,
+  },
+  jumpRight: {
+    right: spacing.xl,
+  },
+  jumpText: {
+    color: colors.textPrimary,
+    fontSize: fontSize.body,
+    fontWeight: '600',
+  },
   failure: {
     // RN 0.89's generated types no longer expose absoluteFillObject, only the
     // registered absoluteFill, which cannot be spread into a style object.
@@ -1017,6 +1166,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: 12,
     backgroundColor: colors.card,
+  },
+  // Smaller and lighter than infoStrong: a path is reference material, not a
+  // result, and it has to fit several lines without filling the screen.
+  infoPath: {
+    color: colors.textSecondary,
+    fontSize: fontSize.meta,
+    lineHeight: 18,
   },
   infoStrong: {
     color: colors.textPrimary,

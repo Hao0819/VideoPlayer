@@ -325,6 +325,27 @@ export async function getAssets(
  * A folder whose cover is one of these is left pointing at nothing by the
  * ON DELETE SET NULL on cover_asset_id, and falls back to its newest item.
  */
+/**
+ * Every row's id and the files it owns, for the storage sweep.
+ *
+ * Deliberately not listAssets: that asks for one folder and takes a filter,
+ * and a sweep has to see every row there is or it deletes a file that is
+ * still in use.
+ */
+export async function listAssetFiles(): Promise<
+  readonly { id: string; privatePath: string; thumbPath?: string }[]
+> {
+  const db = await getDatabase();
+  const result = await db.execute(
+    'SELECT id, private_path, thumb_path FROM assets',
+  );
+  return result.rows.map(row => ({
+    id: String(row.id),
+    privatePath: String(row.private_path),
+    thumbPath: row.thumb_path == null ? undefined : String(row.thumb_path),
+  }));
+}
+
 export async function deleteAssets(
   assetIds: readonly string[],
 ): Promise<number> {

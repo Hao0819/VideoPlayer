@@ -21,21 +21,12 @@ import {
 import { discardUnpacked, unpackArchives } from '../services/zipImport';
 import type { MediaItem } from '../services/mediaLibrary';
 import { colors, fontSize, radius, spacing } from '../theme';
+import { formatBytes } from '../format';
 import type { RootStackParamList } from '../navigation/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Importing'>;
 
 /** Bytes as a short human figure. */
-function formatBytes(bytes: number): string {
-  if (bytes >= 1024 * 1024 * 1024) {
-    return `${(bytes / 1024 / 1024 / 1024).toFixed(1)} GB`;
-  }
-  if (bytes >= 1024 * 1024) {
-    return `${Math.round(bytes / 1024 / 1024)} MB`;
-  }
-  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-}
-
 /**
  * 6 Import in progress.
  *

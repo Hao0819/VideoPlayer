@@ -220,6 +220,12 @@ const en = {
   'importing.stageCopying': 'Copying',
   'importing.stageVerifying': 'Checking',
   'importing.stageDone': 'Done',
+  'player.fileInfo': 'Where this file is',
+  'player.fileInfoBody':
+    'Name: {name}\nSize: {size}\nStored at: {path}\n\nThis is the app\u2019s own private folder. Other apps and the file manager cannot open it. To get the file out, use Export to gallery.',
+  'player.fileInfoUnknown': 'unknown',
+  'player.jumpBack': '{seconds}s back',
+  'player.jumpForward': '{seconds}s forward',
   'importing.stageFailed': 'Failed',
   'importing.errorMissing':
     'The file is no longer on this phone, so it cannot be copied. The gallery still lists it, which usually means it is in the cloud: download it in the gallery first, then import it again.',
@@ -286,6 +292,12 @@ const en = {
   // 10 Settings
   'settings.title': 'Settings',
   'settings.desc': 'Language, what has come in lately, and what this app does with your files.',
+  'settings.storage': 'Free up space',
+  'settings.storageHint':
+    'Deletes leftovers from stopped imports and thumbnails of items that are gone. Your files are not touched.',
+  'settings.storageWorking': 'Looking\u2026',
+  'settings.storageFreed': 'Freed {size} from {count} files.',
+  'settings.storageNothing': 'Nothing to clear.',
   'settings.recent': 'Recently added',
   'settings.recentHint': 'Everything imported lately, newest first',
   'recent.title': 'Recently added',
@@ -484,6 +496,12 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'importing.stageCopying': '复制中',
   'importing.stageVerifying': '校验中',
   'importing.stageDone': '完成',
+  'player.fileInfo': '文件存放位置',
+  'player.fileInfoBody':
+    '文件名:{name}\n大小:{size}\n位置:{path}\n\n这是本 App 的私有目录,其他 App 和文件管理器打不开。要把文件取出来,请用「导出到相册」。',
+  'player.fileInfoUnknown': '未知',
+  'player.jumpBack': '后退 {seconds} 秒',
+  'player.jumpForward': '前进 {seconds} 秒',
   'importing.stageFailed': '失败',
   'importing.errorMissing':
     '这个文件已经不在手机上了,所以无法复制。相册里还留着它的记录,通常说明它在云端:请先在相册里把它下载到手机,再重新导入。',
@@ -539,6 +557,12 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
 
   'settings.title': '设置',
   'settings.desc': '语言、最近导入的内容,以及这个 App 怎么处理你的文件。',
+  'settings.storage': '清理占用空间',
+  'settings.storageHint':
+    '清掉中断的导入留下的临时文件,以及已删项目的缩略图。不会动你的文件。',
+  'settings.storageWorking': '正在查找…',
+  'settings.storageFreed': '清出 {size},共 {count} 个文件。',
+  'settings.storageNothing': '没有可清理的。',
   'settings.recent': '最近添加',
   'settings.recentHint': '最近导入的全部内容,新的在前',
   'recent.title': '最近添加',
