@@ -19,9 +19,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ActionSheet, type SheetAction } from '../components/ActionSheet';
+import { ComicReader } from '../components/ComicReader';
 import { ZoomablePhoto } from '../components/ZoomablePhoto';
 import { useI18n } from '../i18n/I18nProvider';
-import { isComicOn, setComicOn } from '../services/playbackPrefs';
+import { isComicOn, isStripOn, setComicOn, setStripOn } from '../services/playbackPrefs';
 import { setFolderCover } from '../db';
 import { UNCATEGORISED_ID, loadFolderContents } from '../services/library';
 import { applyOrder, isReversed } from '../services/folderOrder';
@@ -84,12 +85,23 @@ export function PhotoScreen({ route, navigation }: Props) {
    * taking every drag.
    */
   const [comic, setComic] = useState(false);
+  /** Comic mode as one continuous strip rather than a page at a time. */
+  const [strip, setStrip] = useState(false);
+  /** A page the thumbnail strip has asked the reader to scroll to. */
+  const [jumpTo, setJumpTo] = useState<number | null>(null);
 
   useEffect(() => {
     let live = true;
     isComicOn()
       .then(on => {
         if (live) setComic(on);
+      })
+      .catch(() => {
+        // Left off, which is the default.
+      });
+    isStripOn()
+      .then(on => {
+        if (live) setStrip(on);
       })
       .catch(() => {
         // Left off, which is the default.
@@ -200,6 +212,7 @@ export function PhotoScreen({ route, navigation }: Props) {
   }, [current, folderId, navigation]);
 
   const toggleChrome = useCallback(() => setChrome(on => !on), []);
+  const onJumped = useCallback(() => setJumpTo(null), []);
 
   /**
    * Turn one page.
@@ -256,6 +269,23 @@ export function PhotoScreen({ route, navigation }: Props) {
   if (current?.assetId) {
     menuActions.push({ label: t('photo.moveTo'), onPress: onMove });
   }
+  // Only while comic mode is on. A folder of unrelated photographs read
+  // end to end as one strip is not a photo viewer any more, and offering
+  // it there would say that it is.
+  if (comic) {
+    menuActions.push({
+      label: t('photo.stripMode'),
+      selected: strip,
+      onPress: () => {
+        const next = !strip;
+        setStrip(next);
+        setMenuOpen(false);
+        setStripOn(next).catch(() => {
+          // It is on for this sitting either way; only remembering failed.
+        });
+      },
+    });
+  }
   menuActions.push({
     label: t('common.comicMode'),
     selected: comic,
@@ -273,6 +303,24 @@ export function PhotoScreen({ route, navigation }: Props) {
     <View style={styles.root}>
       <StatusBar hidden />
 
+      {/*
+        Held back until the folder has been read. The reader is told where
+        to open once, when it mounts, and until the photos are in hand that
+        answer is 0 -- which would drop the reader at page one of six
+        hundred whatever page was tapped to get here.
+      */}
+      {comic && strip && items.length > 0 ? (
+        <ComicReader
+          items={items}
+          width={width}
+          height={height}
+          initialIndex={index}
+          jumpTo={jumpTo}
+          onJumped={onJumped}
+          onIndexChange={setIndex}
+          onTap={toggleChrome}
+        />
+      ) : (
       <FlatList
         ref={pagerRef}
         data={items as MediaItem[]}
@@ -290,6 +338,7 @@ export function PhotoScreen({ route, navigation }: Props) {
         })}
         style={styles.pager}
       />
+      )}
 
       {chrome ? (
         <View style={[styles.topBar, { paddingTop: insets.top + spacing.sm }]}>
@@ -335,7 +384,13 @@ export function PhotoScreen({ route, navigation }: Props) {
                 key={item.uri}
                 onPress={() => {
                   setIndex(i);
-                  pagerRef.current?.scrollToIndex({ index: i, animated: true });
+                  if (comic && strip) setJumpTo(i);
+                  else {
+                    pagerRef.current?.scrollToIndex({
+                      index: i,
+                      animated: true,
+                    });
+                  }
                 }}
                 accessibilityRole="button"
                 accessibilityLabel={item.filename}>

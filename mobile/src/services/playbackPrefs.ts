@@ -7,6 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
  * not about any folder or item, and they have to survive leaving the screen.
  */
 const AUTOPLAY_KEY = 'autoplay-next';
+const STRIP_KEY = 'vp.comicStrip';
 const COMIC_KEY = 'comic-mode';
 
 /**
@@ -49,6 +50,33 @@ export async function isComicOn(): Promise<boolean> {
 export async function setComicOn(on: boolean): Promise<void> {
   try {
     await AsyncStorage.setItem(COMIC_KEY, on ? '1' : '0');
+  } catch {
+    // It reverts to off next time, which is the default anyway.
+  }
+}
+
+/**
+ * Whether comic mode reads as one continuous strip.
+ *
+ * On, the pages are stacked and scrolled through, so the foot of one and
+ * the head of the next are on screen together. Off, comic mode turns a
+ * whole page at a time, which is what it did before this existed.
+ *
+ * Only consulted while comic mode is on: a photo viewer that scrolled
+ * through a folder of unrelated pictures end to end would not be a photo
+ * viewer any more.
+ */
+export async function isStripOn(): Promise<boolean> {
+  try {
+    return (await AsyncStorage.getItem(STRIP_KEY)) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export async function setStripOn(on: boolean): Promise<void> {
+  try {
+    await AsyncStorage.setItem(STRIP_KEY, on ? '1' : '0');
   } catch {
     // It reverts to off next time, which is the default anyway.
   }

@@ -768,3 +768,52 @@ search. Listing every folder in a sheet that cannot scroll would have been
 the third answer, and it would have run off the bottom of the screen.
 
 **Not checked:** any of this on the phone.
+
+## The library's own folder actions, and a continuous comic reader (2026-12-21)
+
+### Four actions that no longer need the folder opened
+
+Rename, pin, cover and delete sit behind dots on the card. The cover still
+opens the folder -- it is picked from what is inside -- but it opens
+straight into choosing, through a new `chooseCover` route param.
+
+Holding a card down starts a selection; moving is all the bar offers, since
+the rest of the menu is about one folder and reads wrongly in the plural.
+`moveFolderId` became `moveFolderIds`. Destinations exclude every picked
+folder and everything under any of them; the moves run one after another,
+because each cycle check reads the tree the one before it changed.
+
+**A wrong string caught before it shipped:** the items confirmation
+("Delete {count} items?" / "Delete for good") was the nearest one to hand
+and would have promised that deleting a folder destroys files. Deleting a
+folder destroys nothing -- `folder.deleteFolderBody` is the one that says
+so.
+
+### Comic mode as one strip
+
+A vertical FlatList of variable-height cells, behind its own preference
+(`vp.comicStrip`) and only offered while comic mode is on.
+
+Two problems, one answer each:
+
+- **A page needs a height before its file is open.** `Image.getSize` reads
+  the header, not the pixels, for a window of six pages either side of where
+  the reader is; `onLoad` is the second chance for a file getSize cannot
+  open. Until then a page is assumed to be the shape of the screen, which is
+  what it fills in the pager.
+- **Heights that arrive late must not move what is on screen.**
+  `maintainVisibleContentPosition`, which Android supports natively here
+  (`MaintainVisibleScrollPositionHelper.kt` is in the RN 0.89 tree).
+  `minIndexForVisible: 0`, not the 1 chat screens use: there the first row
+  is a spinner, here the topmost page is the thing being read.
+
+The reader is held back until the folder has been read, because it is told
+where to open once and that answer is 0 until the photos are in hand.
+Thumbnail taps drive it through a `jumpTo` prop rather than a ref.
+
+**No pinch or double-tap zoom in strip mode.** A pan inside a scrolling list
+is the part most likely to misbehave and there is no way to try it here. A
+full-width page is already larger than the fit-to-screen page the pager
+gives, so it is the smaller loss of the two.
+
+**Not checked:** any of it on the phone.
