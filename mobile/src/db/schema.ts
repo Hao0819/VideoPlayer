@@ -105,6 +105,23 @@ const MIGRATIONS: ReadonlyArray<readonly string[]> = [
   // Null for everything that exists, so nothing moves until something is
   // pinned.
   ['ALTER TABLE folders ADD COLUMN pinned_at INTEGER'],
+
+  // 5 -> 6: how big a picture is.
+  //
+  // Read from the file's header, which is cheap, and stored because the
+  // one place that needs it needs it for every page at once: a reader that
+  // stacks pages has to know how tall each one is before any of them has
+  // been opened. Measuring on the way in meant guessing first and
+  // correcting after, and guessing wrong for a whole folder is what makes
+  // a jump land in the wrong place.
+  //
+  // Null until measured. Nothing is backfilled by the migration itself:
+  // opening a file is not something to do to a whole library inside a
+  // transaction.
+  [
+    'ALTER TABLE assets ADD COLUMN width INTEGER',
+    'ALTER TABLE assets ADD COLUMN height INTEGER',
+  ],
 ];
 
 /** The version a fresh or fully migrated database reports. */

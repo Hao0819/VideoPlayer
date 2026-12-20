@@ -29,6 +29,8 @@ function toAsset(row: Record<string, Scalar>): Asset {
     size: row.size === null ? undefined : Number(row.size),
     durationMs: row.duration_ms === null ? undefined : Number(row.duration_ms),
     thumbPath: row.thumb_path == null ? undefined : String(row.thumb_path),
+    width: row.width == null ? undefined : Number(row.width),
+    height: row.height == null ? undefined : Number(row.height),
     folderId: row.folder_id === null ? undefined : String(row.folder_id),
     importedAt: Number(row.imported_at),
   };
@@ -195,6 +197,25 @@ export async function setAssetDuration(
   const db = await getDatabase();
   await db.execute('UPDATE assets SET duration_ms = ? WHERE id = ?', [
     Math.round(durationMs),
+    assetId,
+  ]);
+}
+
+/**
+ * Record how big a picture is, in pixels.
+ *
+ * Both at once: half a size is no use to anyone, and the reader treats a
+ * missing one as unmeasured.
+ */
+export async function setAssetSize(
+  assetId: string,
+  width: number,
+  height: number,
+): Promise<void> {
+  const db = await getDatabase();
+  await db.execute('UPDATE assets SET width = ?, height = ? WHERE id = ?', [
+    Math.round(width),
+    Math.round(height),
     assetId,
   ]);
 }

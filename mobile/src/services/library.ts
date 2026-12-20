@@ -6,11 +6,13 @@ import {
   listFolderSummaries,
   listRecent,
   searchAssets,
+  setAssetSize,
   type Asset,
   type FolderSummary,
   type MediaFilter,
 } from '../db';
 import type { MediaItem } from './mediaLibrary';
+import { Image } from 'react-native';
 import { ensureVideoFacts } from './videoThumbnails';
 
 export type { MediaFilter };
@@ -79,8 +81,10 @@ function toMediaItem(asset: Asset): MediaItem {
     assetId: asset.id,
     type: asset.type,
     filename: asset.fileName,
-    width: 0,
-    height: 0,
+    // Zero still means "nobody has measured this", which is what every
+    // caller but the reader already treats it as.
+    width: asset.width ?? 0,
+    height: asset.height ?? 0,
     size: asset.size,
     durationMs: asset.durationMs,
     folderId: asset.folderId,
@@ -175,6 +179,62 @@ export async function fillThumbnails(folderId: string): Promise<boolean> {
   const assets = await listAssets({ folderId: key, limit: EVERYTHING });
   return (await ensureVideoFacts(assets)) > 0;
 }
+
+/**
+ * Measure this folder's pictures, for the pages that have not been measured.
+ *
+ * Started when the folder is opened, not when a page is. A reader that
+ * stacks pages has to know how tall every one of them is before it can put
+ * any of them anywhere, and finding that out one page at a time, while
+ * scrolling, is what makes it guess and then correct itself. Browsing the
+ * grid is dead time that can pay for the whole folder instead.
+ *
+ * Image.getSize reads the header, not the pixels, so this does not decode
+ * anything -- it is the cheap half of opening a file. It is still one file
+ * open per picture, so it runs a few at a time rather than all at once.
+ *
+ * Resolves true when anything was written, which is the caller's cue to
+ * read the folder again.
+ */
+export async function fillDimensions(folderId: string): Promise<boolean> {
+  const key = folderId === UNCATEGORISED_ID ? null : folderId;
+  const assets = await listAssets({ folderId: key, limit: EVERYTHING });
+  const todo = assets.filter(
+    asset => asset.type === 'photo' && asset.width === undefined,
+  );
+  if (todo.length === 0) return false;
+
+  let written = 0;
+  for (let at = 0; at < todo.length; at += MEASURE_AT_ONCE) {
+    const batch = todo.slice(at, at + MEASURE_AT_ONCE);
+    const sizes = await Promise.all(
+      batch.map(
+        asset =>
+          new Promise<{ id: string; w: number; h: number } | null>(resolve => {
+            Image.getSize(
+              toFileUri(asset.privatePath),
+              (w, h) =>
+                resolve(w > 0 && h > 0 ? { id: asset.id, w, h } : null),
+              // Unreadable. Left unmeasured rather than written as zero,
+              // so a later pass tries it again; a file that is simply
+              // broken costs one header read each time the folder opens,
+              // which is the cheaper mistake of the two.
+              () => resolve(null),
+            );
+          }),
+      ),
+    );
+    for (const size of sizes) {
+      if (size === null) continue;
+      await setAssetSize(size.id, size.w, size.h);
+      written += 1;
+    }
+  }
+  return written > 0;
+}
+
+/** How many headers to read at a time, so a big folder does not stall. */
+const MEASURE_AT_ONCE = 8;
 
 /**
  * Library items whose file name contains the term.

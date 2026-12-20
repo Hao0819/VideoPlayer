@@ -37,6 +37,7 @@ import type { LockStatus } from '../services/biometric';
 import { deleteAssets, exportToGallery } from '../services/assetActions';
 import {
   UNCATEGORISED_ID,
+  fillDimensions,
   fillThumbnails,
   loadFolderContents,
   type Folder,
@@ -262,11 +263,22 @@ export function FolderScreen({ route, navigation }: Props) {
           setPhotoCount(next.photoCount);
           setFailed(false);
           setLoading(false);
-          // Any missing video thumbnails are made after the grid is up, and
-          // the folder is read again only if something came of it.
-          return fillThumbnails(folderId).then(made => {
-            if (!cancelled && made) return reload();
-          });
+          // Both of these run after the grid is up, and the folder is read
+          // again only if something came of them.
+          //
+          // The measuring is for the reader, which is not open yet and is
+          // the point: it needs every page's height at once, and browsing
+          // the grid is the only stretch of time it can have them measured
+          // in. Thumbnails first -- those change what is on the screen in
+          // front of the user, where the sizes change what happens next.
+          return fillThumbnails(folderId)
+            .then(made => {
+              if (!cancelled && made) return reload();
+            })
+            .then(() => (cancelled ? false : fillDimensions(folderId)))
+            .then(measured => {
+              if (!cancelled && measured) return reload();
+            });
         })
         .catch(() => {
           if (cancelled) return;

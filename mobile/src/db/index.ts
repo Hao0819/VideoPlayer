@@ -15,6 +15,7 @@ export {
   listAssets,
   listAssetFiles,
   searchAssets,
+  setAssetSize,
   setAssetThumb,
   setAssetDuration,
   sortFolderByName,

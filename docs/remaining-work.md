@@ -874,3 +874,37 @@ each during the one thing this screen has to do smoothly.
 
 **Still true:** most of the remaining wait is decoding a ~1 MP webp, and a
 debug build is where that is slowest.
+
+### Measuring the pages when the folder is opened (2026-12-21)
+
+Asked for as "can it start rendering when I open the folder". It cannot
+start *decoding* there: `Image.prefetch` on Android is
+`prefetchToDiskCache` (`ImageLoaderModule.kt`), which for a `file://`
+uri is a no-op -- the file is already on disk and nothing is decoded.
+Warming the bitmap cache would need a native call to
+`prefetchToBitmapCache`, whose key includes the resize options the view
+asks for, so a prefetch that does not match the view may not be reused at
+all.
+
+What *can* start there is the measuring, which turns out to be the half
+that was hurting. Migration 6 adds `width` and `height` to assets;
+`fillDimensions(folderId)` fills them with `Image.getSize` (header, not
+pixels) eight at a time, after the grid is up, alongside
+`fillThumbnails`. Thumbnails go first: they change what is on the screen
+in front of the user, where the sizes change what happens next.
+
+With every height known before the reader opens, it supplies
+`getItemLayout` -- so a jump goes straight to page 400 instead of
+rendering 399 pages on the way, and nothing is corrected after the fact.
+All or nothing: one unmeasured page and every offset below it is wrong, so
+`allKnown` gates it and the dynamic path stays for folders mid-measure.
+
+The offsets are a prefix sum built once in a `useMemo`. Adding up inside
+`getItemLayout` would have made each answer cost more the further down
+the folder it was, turning the cheapest lookup on the screen into the
+slowest thing on it.
+
+Checked the migration from a populated v5 and on a fresh install.
+
+**Still not fixed:** decoding the page itself. That is the remaining wait,
+and a debug build is its worst case.

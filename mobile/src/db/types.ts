@@ -34,6 +34,14 @@ export type Folder = {
 
 /** An imported file. `privatePath` points inside the app's own storage. */
 export type Asset = {
+  /**
+   * The picture's own size in pixels, once something has read it.
+   *
+   * Undefined until then, and for a video, which is measured by the frame
+   * grabber rather than here.
+   */
+  width?: number;
+  height?: number;
   id: string;
   type: 'video' | 'photo';
   fileName: string;

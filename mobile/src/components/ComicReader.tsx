@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -90,6 +96,56 @@ export function ComicReader({
   const [ratios, setRatios] = useState<Record<string, number>>({});
 
   /**
+   * A page's shape, from the library if it was measured when the folder
+   * was opened, otherwise from whatever this reader has found out since.
+   *
+   * The stored one is what makes a jump land where it was aimed: with
+   * every height known before the first page is drawn, there is nothing
+   * left to correct afterwards.
+   */
+  const ratioOf = useCallback(
+    (item: MediaItem): number | undefined =>
+      item.width > 0 && item.height > 0
+        ? item.height / item.width
+        : ratios[item.uri],
+    [ratios],
+  );
+
+  /**
+   * Whether every page's height is known from the library.
+   *
+   * Only then can the list be told where each page sits without laying any
+   * of them out, which is what lets it jump straight to one instead of
+   * rendering its way there. One unmeasured page and the offsets would all
+   * be wrong from that page down, so it is all or nothing.
+   */
+  const allKnown = useMemo(
+    () => items.every(item => item.width > 0 && item.height > 0),
+    [items],
+  );
+
+  /**
+   * Where each page starts, and how tall it is, when all of that is known.
+   *
+   * Added up once here rather than inside getItemLayout. FlatList asks for
+   * a layout many times a scroll, and adding up every page above the one
+   * being asked about would have made each answer cost more the further
+   * down the folder it was -- six hundred pages turning one cheap lookup
+   * into the slowest thing on the screen.
+   */
+  const layout = useMemo(() => {
+    if (!allKnown) return null;
+    const out: { length: number; offset: number }[] = [];
+    let offset = 0;
+    for (const item of items) {
+      const length = width * (item.height / item.width);
+      out.push({ length, offset });
+      offset += length;
+    }
+    return out;
+  }, [allKnown, items, width]);
+
+  /**
    * Pages whose file has been decoded and drawn.
    *
    * Separate from the heights: Image.getSize reads a page's shape from its
@@ -127,7 +183,7 @@ export function ComicReader({
       const item = items[i];
       if (item === undefined) continue;
       const { uri } = item;
-      if (ratios[uri] !== undefined) continue;
+      if (ratioOf(item) !== undefined) continue;
       Image.getSize(
         uri,
         (w, h) => {
@@ -145,7 +201,7 @@ export function ComicReader({
     return () => {
       live = false;
     };
-  }, [around, items, ratios]);
+  }, [around, items, ratioOf]);
 
   /**
    * Which page is being read, reported as it changes.
@@ -188,7 +244,7 @@ export function ComicReader({
         <View
           style={[
             styles.cell,
-            { width, height: width * (ratios[item.uri] ?? fallback) },
+            { width, height: width * (ratioOf(item) ?? fallback) },
           ]}>
           {/*
             Behind every page, so the wait reads as a page on its way
@@ -208,7 +264,7 @@ export function ComicReader({
             styles.page,
             {
               width,
-              height: width * (ratios[item.uri] ?? fallback),
+              height: width * (ratioOf(item) ?? fallback),
             },
           ]}
           // Android fades a decoded image in over 300ms by default. On a
@@ -218,7 +274,7 @@ export function ComicReader({
           // The cell is already the page's own shape once measured, so the
           // image fills it exactly; before that, contain keeps an unmeasured
           // page whole inside the guess instead of cropping it.
-          resizeMode={ratios[item.uri] === undefined ? 'contain' : 'cover'}
+          resizeMode={ratioOf(item) === undefined ? 'contain' : 'cover'}
           onLoad={event => {
             setLoaded(current =>
               current[item.uri] === undefined
@@ -239,7 +295,7 @@ export function ComicReader({
         />
       </Pressable>
     ),
-    [width, ratios, loaded, fallback, onTap],
+    [width, ratioOf, loaded, fallback, onTap],
   );
 
   return (
@@ -261,6 +317,22 @@ export function ComicReader({
             });
           }, 50);
         }}
+        /*
+          Only when every height came from the library. Then the list can
+          be told where a page sits without laying out the ones above it,
+          which is the difference between jumping to page 400 and rendering
+          399 pages on the way to it.
+        */
+        getItemLayout={
+          layout === null
+            ? undefined
+            : (_, at) => {
+                const here = layout[at];
+                return here === undefined
+                  ? { length: width * fallback, offset: 0, index: at }
+                  : { ...here, index: at };
+              }
+        }
         onViewableItemsChanged={onViewable}
         viewabilityConfig={viewabilityConfig}
         /*
