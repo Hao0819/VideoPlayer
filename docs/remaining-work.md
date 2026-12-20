@@ -844,3 +844,33 @@ The strip is now **on by default** while comic mode is on. Comic mode is
 already the user saying these are pages of one thing, and a strip is how
 pages of one thing are read; turning a page at a time is the choice worth
 making deliberately.
+
+### Two faults in the strip reader, from a screenshot (2026-12-21)
+
+**The top bar had moved to the bottom.** The pager is
+`position: absolute` filling the screen, so the bars are laid out over
+nothing and land where they belong. The reader positioned itself --
+`flex: 1` -- so it took the space and pushed the bars down the screen. The
+positioning belongs to the screen that owns the layout, so it is a `style`
+prop now and the screen passes the same `styles.pager`.
+
+**A jump went black for seconds.** Two causes:
+
+- `scrollToIndex` was `animated: true`. Across hundreds of pages that
+  makes the list render every page on the way. A thumbnail tap is a jump.
+- There is nothing to show while a page decodes. Photos have no stored
+  thumbnail -- `fillThumbnails` is `ensureVideoFacts`, videos only -- so
+  there is no smaller image to put up first. Each cell now sits on
+  `surfaceRaised` with a spinner until its page draws, and the jump also
+  moves the measuring window at once so the heights are in hand on arrival.
+
+`fadeDuration={0}`, because Android fades a decoded image in over 300ms.
+
+The spinner is gated on a `loaded` map rather than on the heights: getSize
+reads a page's shape from its header long before the view has the pixels,
+so a measured page is not one you can see. Ungated, twenty spinners would
+have gone on animating behind loaded pages, invalidating a view a frame
+each during the one thing this screen has to do smoothly.
+
+**Still true:** most of the remaining wait is decoding a ~1 MP webp, and a
+debug build is where that is slowest.

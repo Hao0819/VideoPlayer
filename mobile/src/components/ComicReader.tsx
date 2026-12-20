@@ -1,11 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   FlatList,
   Image,
   Pressable,
   StyleSheet,
   View,
   type ListRenderItemInfo,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
 import type { MediaItem } from '../services/mediaLibrary';
 import { colors } from '../theme';
@@ -44,6 +47,7 @@ export function ComicReader({
   width,
   height,
   initialIndex,
+  style,
   jumpTo,
   onJumped,
   onIndexChange,
@@ -54,6 +58,15 @@ export function ComicReader({
   height: number;
   /** Where the reader opens. Carried over from the page being looked at. */
   initialIndex: number;
+  /**
+   * How the reader sits in the screen.
+   *
+   * Passed in rather than decided here, because the bars draw over the
+   * pages: the screen lays this out behind them, the same way it lays out
+   * the pager. Deciding it here once cost the top bar its place at the top
+   * of the screen, since a reader in the flow pushes the bars down it.
+   */
+  style?: StyleProp<ViewStyle>;
   /**
    * A page to scroll to, set from outside -- a tap on the thumbnail strip.
    *
@@ -75,6 +88,16 @@ export function ComicReader({
    * filtered or reordered underneath.
    */
   const [ratios, setRatios] = useState<Record<string, number>>({});
+
+  /**
+   * Pages whose file has been decoded and drawn.
+   *
+   * Separate from the heights: Image.getSize reads a page's shape from its
+   * header long before the view has the pixels, so a measured page is not
+   * a page you can see yet. Only this says whether there is still a wait
+   * to show.
+   */
+  const [loaded, setLoaded] = useState<Record<string, true>>({});
 
   /**
    * What an unmeasured page is assumed to be: the shape of the screen.
@@ -149,27 +172,59 @@ export function ComicReader({
 
   useEffect(() => {
     if (jumpTo == null) return;
-    listRef.current?.scrollToIndex({
-      index: Math.min(Math.max(0, jumpTo), items.length - 1),
-      animated: true,
-    });
+    const target = Math.min(Math.max(0, jumpTo), items.length - 1);
+    // Start measuring the pages around the destination before the list has
+    // arrived, so the heights are in hand by the time it does.
+    setAround(target);
+    // Not animated. Tapping a thumbnail is a jump, and animating one across
+    // hundreds of pages makes the list render every page on the way.
+    listRef.current?.scrollToIndex({ index: target, animated: false });
     onJumped?.();
   }, [jumpTo, items.length, onJumped]);
 
   const renderPage = useCallback(
     ({ item }: ListRenderItemInfo<MediaItem>) => (
       <Pressable onPress={onTap}>
+        <View
+          style={[
+            styles.cell,
+            { width, height: width * (ratios[item.uri] ?? fallback) },
+          ]}>
+          {/*
+            Behind every page, so the wait reads as a page on its way
+            rather than as a hole. Comic pages are photos and photos have
+            no stored thumbnail -- only videos do -- so there is nothing
+            smaller to put here first; what there is to show is that the
+            reader is working. Once the page draws it covers this
+            completely, which is why it needs no state of its own.
+          */}
+          {loaded[item.uri] === undefined ? (
+            <ActivityIndicator color={colors.textSecondary} />
+          ) : null}
+        </View>
         <Image
           source={{ uri: item.uri }}
-          style={{
-            width,
-            height: width * (ratios[item.uri] ?? fallback),
-          }}
+          style={[
+            styles.page,
+            {
+              width,
+              height: width * (ratios[item.uri] ?? fallback),
+            },
+          ]}
+          // Android fades a decoded image in over 300ms by default. On a
+          // page being scrolled towards that is 300ms of it not being
+          // there yet.
+          fadeDuration={0}
           // The cell is already the page's own shape once measured, so the
           // image fills it exactly; before that, contain keeps an unmeasured
           // page whole inside the guess instead of cropping it.
           resizeMode={ratios[item.uri] === undefined ? 'contain' : 'cover'}
           onLoad={event => {
+            setLoaded(current =>
+              current[item.uri] === undefined
+                ? { ...current, [item.uri]: true }
+                : current,
+            );
             // The second chance at a size, for a file getSize could not
             // open but the view could.
             const source = event.nativeEvent.source;
@@ -184,11 +239,11 @@ export function ComicReader({
         />
       </Pressable>
     ),
-    [width, ratios, fallback, onTap],
+    [width, ratios, loaded, fallback, onTap],
   );
 
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, style]}>
       <FlatList
         ref={listRef}
         data={items as MediaItem[]}
@@ -225,5 +280,17 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: colors.background,
+  },
+  cell: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surfaceRaised,
+  },
+  // Drawn over the cell it shares a size with, so the two overlap exactly
+  // instead of stacking into a page of double the height.
+  page: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
   },
 });

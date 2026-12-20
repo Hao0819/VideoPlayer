@@ -311,6 +311,7 @@ export function PhotoScreen({ route, navigation }: Props) {
       */}
       {comic && strip && items.length > 0 ? (
         <ComicReader
+          style={styles.pager}
           items={items}
           width={width}
           height={height}
