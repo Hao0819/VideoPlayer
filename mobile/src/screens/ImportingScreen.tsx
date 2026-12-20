@@ -20,6 +20,7 @@ import {
 import { discardUnpacked, unpackArchives } from '../services/zipImport';
 import type { MediaItem } from '../services/mediaLibrary';
 import { SHARE_NO_FILE } from '../services/sharedMedia';
+import { ActionSheet } from '../components/ActionSheet';
 import { UNCATEGORISED_ID } from '../services/library';
 import { colors, fontSize, radius, spacing } from '../theme';
 import { formatBytes } from '../format';
@@ -111,7 +112,27 @@ export function ImportingScreen({ route, navigation }: Props) {
   // restart the effect that owns the run.
   const stopRequested = useRef(false);
 
+  /**
+   * Whether an archive's own folders become folders here, decided before
+   * anything starts.
+   *
+   * Asked rather than assumed. Building them is right for an archive that
+   * whoever made it had filed, and wrong for one that is simply a bag of
+   * pictures -- and since every archive made a folder, nothing out of one
+   * could land in Uncategorised any more, which took away the only choice
+   * there used to be.
+   *
+   * Null means the question is still up. A run with no archive in it never
+   * asks: there is no structure to build and nothing to decide.
+   */
+  const [useStructure, setUseStructure] = useState<boolean | null>(
+    (archives?.length ?? 0) === 0 ? false : null,
+  );
+
   useEffect(() => {
+    // Nothing starts until the question above has been answered.
+    if (useStructure === null) return;
+
     let mounted = true;
 
     const run = async () => {
@@ -158,6 +179,17 @@ export function ImportingScreen({ route, navigation }: Props) {
             originalsDeleted: false,
           });
           return;
+        }
+
+        // Everything in one place, as asked: the folders the archive was
+        // filed in are dropped, and the lot goes to the destination -- which
+        // for a share is Uncategorised.
+        if (!useStructure) {
+          all = all.map(item =>
+            item.folderPath === undefined
+              ? item
+              : { ...item, folderPath: undefined },
+          );
         }
 
         setItems(all);
@@ -254,10 +286,10 @@ export function ImportingScreen({ route, navigation }: Props) {
       // from. What was already copied and recorded stays.
       stopRequested.current = true;
     };
-    // Intentionally runs once. The params are fixed for this screen, and a
-    // re-run would import everything a second time.
+    // Runs once the question is answered, and only once: the params are
+    // fixed for this screen, and useStructure never goes back to null.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [useStructure]);
 
   const done = report.items.filter(
     item => item.stage === 'done' || item.stage === 'failed',
@@ -395,6 +427,25 @@ export function ImportingScreen({ route, navigation }: Props) {
           </Text>
         ) : null}
       </View>
+
+      <ActionSheet
+        visible={useStructure === null}
+        title={t('importing.filingTitle')}
+        body={t('importing.filingBody')}
+        actions={[
+          {
+            label: t('importing.filingStructure'),
+            onPress: () => setUseStructure(true),
+          },
+          {
+            label: t('importing.filingFlat'),
+            onPress: () => setUseStructure(false),
+          },
+        ]}
+        // Backing out of the question would leave the screen sitting on a
+        // run that never starts, so it closes by being answered.
+        onClose={() => setUseStructure(true)}
+      />
 
       {stopping && !outcome ? (
         <Text style={styles.stoppingHint}>{t('importing.stoppingHint')}</Text>

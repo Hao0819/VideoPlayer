@@ -734,3 +734,37 @@ imported with no row pointing at them if the run died.
 
 **Not checked:** none of this was measured, before or after. It is read off
 the code, and the phone has yet to run any of it.
+
+## Finding a folder, and choosing what an archive does (2026-12-21)
+
+**Search in the move sheet.** Matched against the whole path, so either half
+of "真白 / 第二季" finds it. In JavaScript, not a query: every folder is
+already loaded, and a query per keystroke would be slower than looking at an
+array. Shown only past eight folders.
+
+**Pinning stores when, not a flag** (migration 5, `pinned_at`). That gives
+the pinned folders an order of their own and a way to change it: pinning one
+again moves it back to the front. Pinned first everywhere folders are
+listed, except `listFolderTree` -- the move sheet -- which stays in path
+order so a child is never drawn above its parent; search is what finds
+things there. Uncategorised stays above everything, pinned folders included,
+since it is put at the front in `library.ts` and never comes from the query.
+
+Checked on a synthetic database: migration from version 4 with rows, then
+pin, pin another, re-pin the first, unpin.
+
+### Whether an archive brings its folders
+
+Automatic folders took a choice away: every archive made one, so nothing out
+of an archive could land in Uncategorised, which until then was the only
+place it went. The import screen now asks before anything starts, and only
+when the batch holds an archive -- otherwise there is no structure to build
+and nothing to decide.
+
+Two answers, not three. Picking a particular folder is not offered here
+because it already exists one step later: a run that built no folders ends
+with "put these in a folder", which opens the move sheet, which now has
+search. Listing every folder in a sheet that cannot scroll would have been
+the third answer, and it would have run off the bottom of the screen.
+
+**Not checked:** any of this on the phone.

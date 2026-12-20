@@ -220,6 +220,11 @@ const en = {
   'picker.importNone': 'Pick something to import',
   'picker.importCount': 'Import {count} items',
   'importing.title': 'Importing',
+  'importing.filingTitle': 'How should these go in?',
+  'importing.filingBody':
+    'An archive can bring its own folders with it, or everything in it can go to one place and be filed afterwards.',
+  'importing.filingStructure': 'Build the folders it has inside',
+  'importing.filingFlat': 'Keep it all in one place',
   'importing.fileThese': 'Put these {count} in a folder\u2026',
   'importing.finishedTitle': 'Import finished',
   'importing.keepForeground': 'Keep the app in the foreground until this is done',
@@ -520,6 +525,11 @@ const zh: Record<keyof typeof en, string | readonly string[]> = {
   'picker.importNone': '先选择要导入的内容',
   'picker.importCount': '导入 {count} 项',
   'importing.title': '正在导入',
+  'importing.filingTitle': '这些要怎么放进来?',
+  'importing.filingBody':
+    '压缩包可以把里面的文件夹一起带进来,也可以全部放到一个地方,之后再分。',
+  'importing.filingStructure': '按里面的文件夹建',
+  'importing.filingFlat': '全部放在一起',
   'importing.fileThese': '把这 {count} 项放进文件夹…',
   'importing.finishedTitle': '导入结束',
   'importing.keepForeground': '完成之前请保持 App 在前台',
